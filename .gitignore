@@ -1,3 +1,4 @@
 extension/schemas/gschemas.compiled
 *.zip
 node_modules/
+dist/
