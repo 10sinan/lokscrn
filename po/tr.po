@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Clock and date"
+msgstr "Saat ve tarih"
+
+msgid "Clock size"
+msgstr "Saat boyu"
+
+msgid "Small"
+msgstr "Küçük"
+
+msgid "Medium"
+msgstr "Orta"
+
+msgid "Large"
+msgstr "Büyük"
+
+msgid "Clock layout"
+msgstr "Saat düzeni"
+
+msgid "Side by side"
+msgstr "Yan yana"
+
+msgid "Stacked"
+msgstr "Alt alta"
+
+msgid "Date"
+msgstr "Tarih"
+
+msgid "In the island"
+msgstr "Adada"
+
+msgid "Below the clock"
+msgstr "Saatin altında"
+
+msgid "Next to the clock"
+msgstr "Saatin yanında"
+
+msgid "Blur and motion"
+msgstr "Bulanıklık ve hareket"
+
+msgid "Changes show the next time the screen is locked."
+msgstr "Değişiklikler ekran bir sonraki kilitlendiğinde görünür."
+
+msgid "Blur strength"
+msgstr "Bulanıklık gücü"
+
+msgid "Animation speed (%)"
+msgstr "Animasyon hızı (%)"

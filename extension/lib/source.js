@@ -77,8 +77,8 @@ function paint(x, y, width, height) {
 }
 
 /**
- * Picture of the whole desktop without the island, plus one of the island without its
- * clock. `covers` are the dimming layers GNOME may already have put over the screen.
+ * Picture of the whole desktop without the island, plus the island with (still) and
+ * without (face) its clock. `covers` are the dimming layers GNOME may already have put over the screen.
  */
 export function capture(island, covers) {
     const {rect} = island;
@@ -87,7 +87,8 @@ export function capture(island, covers) {
         width: Math.ceil(rect.width), height: Math.ceil(rect.height),
     };
     const face = without([...covers, island.clockActor], () => paint(box.x, box.y, box.width, box.height));
+    const still = without(covers, () => paint(box.x, box.y, box.width, box.height));
     const desktop = without([...covers, island.actor],
         () => paint(0, 0, global.stage.width, global.stage.height));
-    return {desktop, face, faceBox: box};
+    return {desktop, face, still, faceBox: box};
 }

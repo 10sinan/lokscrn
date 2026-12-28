@@ -54,6 +54,7 @@ export class Scene {
         this._buildClock();
         this._buildIsland();
         this._hideStock();
+        this._takePrompt();
         this._wall = new GnomeDesktop.WallClock({time_only: true});
         this._wallId = this._wall.connect('notify::clock', () => {
             this._updateTime();
@@ -120,6 +121,9 @@ export class Scene {
             this._face = new Clutter.Actor({x: b.x, y: b.y, width: b.width, height: b.height, content: this._picture.face});
             this._root.add_child(this._face);
             this._picture.face = null;
+            this._still = new Clutter.Actor({x: b.x, y: b.y, width: b.width, height: b.height, content: this._picture.still});
+            this._root.add_child(this._still);
+            this._picture.still = null;
         }
         for (const part of this._parts)      // the clock flies in front of the island
             this._root.set_child_above_sibling(part, null);
@@ -135,12 +139,82 @@ export class Scene {
         keep(d._notificationsBox, 'opacity', 0);
         if (this._cover)
             keep(d._backgroundGroup, 'visible', false);
-        const own = d._setTransitionProgress;
-        d._setTransitionProgress = progress => {
-            own.call(d, progress);
+    }
+
+    /**
+     * GNOME's password box moves into the island as it is: it still belongs to the dialog,
+     * which creates, fills and destroys it. We never look at what is typed.
+     */
+    _takePrompt() {
+        const d = this._dialog, box = d._promptBox;
+        d._stack.remove_child(box);
+        this._pill.add_child(box);
+
+        const progress = d._setTransitionProgress, ensure = d._ensureAuthPrompt;
+        d._setTransitionProgress = value => {
+            progress.call(d, value);
             d._clock.opacity = 0;
+            box.set({scale_x: 1, scale_y: 1, translation_y: 0});
+            this._open = value;
+            this._render();
         };
-        this._unhook = () => delete d._setTransitionProgress;
+        d._ensureAuthPrompt = () => {
+            const before = d._authPrompt;
+            ensure.call(d);
+            if (d._authPrompt !== before)
+                this._stylePrompt(d._authPrompt);
+        };
+        if (d._authPrompt)
+            this._stylePrompt(d._authPrompt);
+        this._unhook = () => {
+            delete d._setTransitionProgress;
+            delete d._ensureAuthPrompt;
+            box.get_parent()?.remove_child(box);
+            box.set({x: 0, y: 0, opacity: 255, translation_x: 0});
+            d._stack.insert_child_at_index(box, 0);
+            for (const undo of this._promptUndo ?? [])
+                undo();
+        };
+        this._open = d._adjustment.value;
+    }
+
+    /** Leave only the field and its messages; follow GNOME's "wrong password" shake. */
+    _stylePrompt(prompt) {
+        const {_userWell: user, _message: message, cancelButton: cancel} = prompt;
+        const spacer = prompt._inputWell.get_child_at_index(1);     // keeps a line free for Caps Lock
+        prompt.add_style_class_name('lokscrn-prompt');
+        user.hide();
+        cancel.hide();
+        spacer.add_style_class_name('lokscrn-nothing');
+        const fit = () => {
+            const text = message.visible && message.opacity > 0;
+            if (!text && message.visible)
+                message.hide();         // GNOME shows it again itself when there is one
+            this._render();
+        };
+        const ids = [
+            [message, message.connect('notify::opacity', fit)],
+            [message, message.connect('notify::visible', () => this._render())],
+            [prompt._capsLockWarningLabel, prompt._capsLockWarningLabel.connect('notify::height', () => this._render())],
+        ];
+        for (const entry of [prompt._passwordEntry, prompt._textEntry]) {
+            ids.push([entry, entry.connect('notify::translation-x', () => {
+                this._shake = entry.translation_x * 2;
+                this._render();
+            })]);
+        }
+        fit();
+        this._promptUndo = [() => {
+            if (this._dialog._authPrompt !== prompt)
+                return;
+            for (const [object, id] of ids)
+                object.disconnect(id);
+            prompt.remove_style_class_name('lokscrn-prompt');
+            spacer.remove_style_class_name('lokscrn-nothing');
+            user.show();
+            cancel.show();
+            message.show();
+        }];
     }
 
     _updateTime() {
@@ -184,26 +258,33 @@ export class Scene {
 
         // island
         const inIsland = this._date === 'island' ? date : 0;
+        const u = this._u, pad = 12 * u, box = this._dialog._promptBox, open = this._open;
+        const [, , promptWidth, promptHeight] = box.get_preferred_size();
         const rect = M.islandRect({
             source: this._island.rect, height: this._island.height, shrink, pulse,
-            date: inIsland, dateWidth: this._islandDateSize[0], open: this._open, prompt: {width: 0, height: 0},
+            date: inIsland, dateWidth: this._islandDateSize[0], open, prompt: {width: promptWidth + 2 * pad, height: promptHeight + 2 * pad},
         });
-        this._pill.set_position(rect.x, rect.y);
-        this._pill.set_size(rect.width, rect.height);
+        box.set_position(Math.round((rect.width - promptWidth) / 2), Math.round(pad));
+        box.opacity = 255 * Math.min(1, Math.max(0, open * 2 - 1));
+        this._pill.set_position(Math.round(rect.x + (this._shake ?? 0)), Math.round(rect.y));
+        this._pill.set_size(Math.round(rect.width), Math.round(rect.height));
         const radius = Math.round(Math.min(26 * this._u, rect.height / 2) / this._scale);
         if (radius !== this._radius)
             this._pill.style = `${this._colors} border-radius: ${this._radius = radius}px;`;
-        const u = this._u, wide = 6 * u + inIsland * (this._islandDateSize[0] + 8 * u);
+        const closed = Math.max(0, 1 - open * 2.5), wide = 6 * u + inIsland * (this._islandDateSize[0] + 8 * u);
         const x0 = (rect.width - wide) / 2;
         this._dot.set_position(x0, (rect.height - 6 * u) / 2);
-        this._dot.opacity = this._face ? 255 * Math.min(1, shrink * 2) : 255;
-        this._islandDate.set_position(x0 + 14 * u, (rect.height - this._islandDateSize[1]) / 2 + (1 - inIsland) * 16 * u);
-        this._islandDate.opacity = 255 * Math.min(1, Math.max(0, inIsland * 1.5 - 0.5));
+        this._dot.opacity = 255 * closed * (this._face ? Math.min(1, shrink * 2) : 1);
+        this._islandDate.set_position(Math.round(x0 + 14 * u),
+            Math.round((rect.height - this._islandDateSize[1]) / 2 + (1 - inIsland) * 16 * u));
+        this._islandDate.opacity = 255 * closed * Math.min(1, Math.max(0, inIsland * 1.5 - 0.5));
         if (this._face)
             this._face.opacity = 255 * Math.max(0, 1 - shrink * 4);
+        if (this._still)            // the real clock, until ours takes off
+            this._still.visible = shrink === 0;
 
         // clock and the date next to it
-        const [size] = [this._size], from = this._island.clock;
+        const size = this._size, from = this._island.clock;
         const beside = this._date === 'beside' ? date : 0;
         const small = from ? from.height / this._sizes[1][1] : 14 * u / size;
         const layout = M.clockLayout({
@@ -225,9 +306,9 @@ export class Scene {
         if (this._dateLabel) {
             const [w, h] = this._dateSize, away = 1 - date;
             if (this._date === 'below')
-                this._dateLabel.set_position(layout.centerX - w / 2, layout.below - away * size * 0.3 - h / 2);
+                this._dateLabel.set_position(Math.round(layout.centerX - w / 2), Math.round(layout.below - away * size * 0.3 - h / 2));
             else
-                this._dateLabel.set_position(layout.right + layout.gap - away * size * 0.5, m.y + m.height / 2 - h / 2);
+                this._dateLabel.set_position(Math.round(layout.right + layout.gap - away * size * 0.5), Math.round(m.y + m.height / 2 - h / 2));
             this._dateLabel.opacity = 255 * Math.min(1, Math.max(0, date * 1.4 - 0.4));
         }
     }
@@ -297,7 +378,8 @@ export class Scene {
         this._sharp?.destroy();     // from here on only the blurred picture is left
         this._sharp = null;
         this._face?.destroy();
-        this._face = null;
+        this._still?.destroy();
+        this._face = this._still = null;
     }
 
     unlock(done, onFrame) {
@@ -323,7 +405,7 @@ export class Scene {
             this._wall.disconnect(this._wallId);
         this._wallId = 0;
         this._wall?.run_dispose();
-        this._wall = this._root = this._backdrop = this._cover = this._sharp = this._face = this._mask = null;
+        this._wall = this._root = this._backdrop = this._cover = this._sharp = this._face = this._still = this._mask = null;
     }
 
     /** Give GNOME's own lock screen back (error, or the extension was turned off while locked). */

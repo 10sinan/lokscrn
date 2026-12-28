@@ -1,0 +1,46 @@
+import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
+import Gtk from 'gi://Gtk';
+
+import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+export default class LokscrnPreferences extends ExtensionPreferences {
+    fillPreferencesWindow(window) {
+        const settings = this.getSettings();
+        const page = new Adw.PreferencesPage();
+        window.add(page);
+
+        const clock = new Adw.PreferencesGroup({title: _('Clock and date')});
+        page.add(clock);
+        clock.add(this._choice(settings, 'clock-size', _('Clock size'),
+            [['small', _('Small')], ['medium', _('Medium')], ['large', _('Large')]]));
+        clock.add(this._choice(settings, 'clock-layout', _('Clock layout'),
+            [['row', _('Side by side')], ['stack', _('Stacked')]]));
+        clock.add(this._choice(settings, 'date-position', _('Date'),
+            [['island', _('In the island')], ['below', _('Below the clock')], ['beside', _('Next to the clock')]]));
+
+        const look = new Adw.PreferencesGroup({
+            title: _('Blur and motion'),
+            description: _('Changes show the next time the screen is locked.'),
+        });
+        page.add(look);
+        look.add(this._slider(settings, 'blur-strength', _('Blur strength'), 30, 100));
+        look.add(this._slider(settings, 'animation-speed', _('Animation speed (%)'), 50, 200));
+    }
+
+    _choice(settings, key, title, options) {
+        const row = new Adw.ComboRow({title, model: Gtk.StringList.new(options.map(o => o[1]))});
+        const sync = () => (row.selected = Math.max(0, options.findIndex(o => o[0] === settings.get_string(key))));
+        sync();
+        settings.connect(`changed::${key}`, sync);
+        row.connect('notify::selected', () => settings.set_string(key, options[row.selected][0]));
+        return row;
+    }
+
+    _slider(settings, key, title, lower, upper) {
+        const row = Adw.SpinRow.new_with_range(lower, upper, 5);
+        row.title = title;
+        settings.bind(key, row, 'value', Gio.SettingsBindFlags.DEFAULT);
+        return row;
+    }
+}
