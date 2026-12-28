@@ -195,7 +195,10 @@ export class Scene {
     _renderSoon() {
         this._laterId ||= global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
             this._laterId = 0;
-            this._render();
+            if (this._fit)
+                this._fit();
+            else
+                this._render();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -216,7 +219,8 @@ export class Scene {
         };
         const ids = [
             [message, message.connect('notify::opacity', fit)],
-            [message, message.connect('notify::visible', () => this._render())],
+            // shown before its text is set, or for an empty text (password accepted): look again when that is done
+            [message, message.connect('notify::visible', () => this._renderSoon())],
             [prompt._capsLockWarningLabel, prompt._capsLockWarningLabel.connect('notify::height', () => this._render())],
         ];
         for (const entry of [prompt._passwordEntry, prompt._textEntry]) {
@@ -225,8 +229,14 @@ export class Scene {
                 this._render();
             })]);
         }
+        this._fit = fit;
+        prompt.connect('destroy', () => {
+            if (this._fit === fit)
+                this._fit = null;
+        });
         fit();
         this._promptUndo = [() => {
+            this._fit = null;
             if (this._dialog._authPrompt !== prompt)
                 return;
             for (const [object, id] of ids)
@@ -362,6 +372,46 @@ export class Scene {
         });
     }
 
+    /**
+     * Keep the picture still until frames come regularly, then call `next`. `next` starts the
+     * real animation: finishNow() during the wait goes through it, so that its `done` is called.
+     */
+    _whenSettled(onFrame, next) {
+        this._stop();
+        if (!St.Settings.get().enable_animations) {
+            next();
+            return;
+        }
+        const settled = M.settleDetector();
+        const timeline = new Clutter.Timeline({actor: this._root, duration: M.WAIT_MAX_MS});
+        const go = () => {
+            if (this._timeline !== timeline)    // the last frame may already have started it
+                return;
+            this._stop();
+            next();
+        };
+        this._finish = () => {
+            go();
+            this._finish?.();
+        };
+        let last = GLib.get_monotonic_time();
+        timeline.connect('new-frame', () => {
+            const now = GLib.get_monotonic_time(), gap = (now - last) / 1000;
+            last = now;
+            onFrame?.();
+            if (settled(gap))
+                go();
+        });
+        timeline.connect('completed', go);
+        this._timeline = timeline;
+        timeline.start();
+        this._guard = GLib.timeout_add(GLib.PRIORITY_DEFAULT, M.WAIT_MAX_MS + GUARD_MS, () => {
+            this._guard = 0;
+            go();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     /** Drop the running animation where it is, without its `done`. */
     _stop() {
         if (this._guard)
@@ -402,19 +452,24 @@ export class Scene {
         this._face = this._still = null;
     }
 
+    /**
+     * GNOME turns the other extensions back on right now, which keeps it from drawing for up to
+     * half a second. Nobody sees that while the picture stands still, so move only afterwards.
+     */
     unlock(done, onFrame) {
-        const from = this._state, open = this._open;
         this._settle();
-        this._run(M.UNLOCK_MS, p => {
-            const f = M.unlockFrame(p);
-            for (const key of ['reveal', 'clock', 'shrink', 'date'])
-                this._state[key] = from[key] * f[key];
-            this._state.pulse = 0;
-            this._open = open * f.date;
-            this._render();
-            onFrame?.();
-        }, done);
-        this._state = {...from};
+        this._whenSettled(onFrame, () => {
+            const from = {...this._state}, open = this._open;
+            this._run(M.UNLOCK_MS, p => {
+                const f = M.unlockFrame(p);
+                for (const key of ['reveal', 'clock', 'shrink', 'date'])
+                    this._state[key] = from[key] * f[key];
+                this._state.pulse = 0;
+                this._open = open * f.date;
+                this._render();
+                onFrame?.();
+            }, done);
+        });
     }
 
     // ---- end ----

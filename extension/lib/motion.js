@@ -7,6 +7,11 @@
 export const LOCK_MS = 1500;
 export const UNLOCK_MS = 820;
 
+// Unlocking starts from a still picture, once GNOME draws without hiccups again
+export const WAIT_MAX_MS = 1200;    // go anyway after this long
+const QUIET_MS = 100;               // this long without a slow frame counts as settled
+const SLOW_FRAME_MS = 40;
+
 const clamp = p => Math.min(1, Math.max(0, p));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const easeOut = p => 1 - (1 - clamp(p)) ** 3;
@@ -31,6 +36,15 @@ export function lockFrame(t, datePosition = 'island') {
         shrink: easeInOut(t / 520),
         date: datePosition === 'island' ? spring((t - 430) / 800, 0.86) : easeOut((t - 800) / 650),
         pulse: t > 0 && t < 300 ? Math.sin(Math.PI * t / 300) : 0,
+    };
+}
+
+/** Feed it the time between frames, in ms; true once they have been coming regularly for a while. */
+export function settleDetector() {
+    let quiet = 0;
+    return gap => {
+        quiet = gap > SLOW_FRAME_MS ? 0 : quiet + gap;
+        return quiet >= QUIET_MS;
     };
 }
 

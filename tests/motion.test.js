@@ -85,3 +85,10 @@ test('the clock fits a portrait monitor', () => {
     assert.ok(M.clockSize('large', {width: 1080, height: 1920}, false) * 2.85 < 1080);
     assert.ok(M.clockSize('large', {width: 1080, height: 1920}, true) * 4.6 < 1080);
 });
+test('unlocking waits until frames come regularly', () => {
+    const feed = gaps => { const settled = M.settleDetector(); return gaps.map(g => settled(g)); };
+    assert.deepEqual(feed([20, 20, 20, 20, 20]), [false, false, false, false, true]);
+    assert.equal(feed([300, 20, 20, 250, 20, 20, 20]).includes(true), false);        // the pause starts over
+    assert.equal(feed([300, 20, 250, ...Array(5).fill(20)]).at(-1), true);
+    assert.equal(feed(Array(14).fill(7)).at(-1), false); assert.equal(feed(Array(15).fill(7)).at(-1), true);   // 144 Hz
+});
