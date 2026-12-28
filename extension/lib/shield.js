@@ -3,6 +3,8 @@
 // GNOME still does all the locking, unlocking and password checking. Only its curtain
 // movement is replaced. Every hook calls the original, and an error in our code only ever
 // removes the scene: it must never stop the screen from being locked.
+import Meta from 'gi://Meta';
+
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
@@ -47,8 +49,14 @@ export class ShieldHooks {
 
         this._wrap(shield, 'activate', original => animate => {
             if (Main.sessionMode.currentMode !== 'unlock-dialog' && !Main.sessionMode.isGreeter) {
-                if (this._scene)            // locked again while still unlocking: finish that first
+                // locked again while still unlocking: finish that first. GNOME would go on with
+                // the old dialog, whose password field no longer answers.
+                if (this._scene)
                     this._drop();
+                if (shield._dialog) {
+                    group.remove_all_transitions();
+                    shield._completeDeactivate();
+                }
                 this._try(() => this._begin());
             }
             original(animate);
@@ -108,29 +116,33 @@ export class ShieldHooks {
 
         // GNOME turns the screen black 0.3 s after locking by hand: wait for inactivity
         this._wrap(shield, '_activateFade', original => (lightbox, time) => {
-            if (!this._scene?.attached || lightbox !== shield._shortLightbox || time === 0) {
+            // before sleep GNOME's own fade is kept: it holds sleep back until it is on screen
+            if (!this._scene?.attached || lightbox !== shield._shortLightbox || time === 0 || this._sleeping) {
                 original(lightbox, time);
                 return;
             }
-            if (shield.active)      // late timer: we already went dark for sleep, and may be awake again
-                return;
             this._clearHold();
+            try {
+                // uninhibitable: a playing video must not keep a locked screen lit
+                this._holdId = shield.idleMonitor.add_idle_watch_full(HOLD_MS,
+                    () => this._fadeNow(), Meta.IdleMonitorWatchFlags.UNINHIBITABLE);
+            } catch (e) {
+                logError(e, '[lokscrn] cannot wait for inactivity');
+                original(lightbox, time);
+                return;
+            }
             this._holdFade = () => original(lightbox, time);
-            this._holdId = shield.idleMonitor.add_idle_watch(HOLD_MS, () => {
-                const fade = this._holdFade;
-                this._clearHold();
-                fade?.();
-            });
+            // the rest of the system hears about the lock at the usual moment
+            shield._setActive(true);
         });
 
-        // going to sleep: no animation and no waiting, GNOME delays sleep until we are done
+        // going to sleep: skip the animation, so that the blur and GNOME's fade are drawn in time
         const sleepId = shield._loginManager.connect('prepare-for-sleep', (_m, aboutToSuspend) => {
+            this._sleeping = aboutToSuspend;
             if (!aboutToSuspend || !this._scene)
                 return;
             this._try(() => this._scene?.finishNow());
-            this._clearHold();
-            if (!shield.active)
-                shield._activateFade(shield._shortLightbox, 0);
+            this._fadeNow();
         });
         this._undo.push(() => shield._loginManager.disconnect(sleepId));
 
@@ -195,6 +207,12 @@ export class ShieldHooks {
             this._drop();
             return false;
         }
+    }
+
+    _fadeNow() {
+        const fade = this._holdFade;
+        this._clearHold();
+        fade?.();
     }
 
     _clearHold() {

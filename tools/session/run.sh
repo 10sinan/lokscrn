@@ -4,14 +4,17 @@
 # usage: tools/session/run.sh tools/session/scenarios/NAME.sh
 #   EXTS  enabled extensions, in order    MON  monitor sizes, e.g. "1920x1080 1280x720"
 T=$(dirname "$(readlink -f "$0")"); P=$(readlink -f "$T/../.."); S=$(readlink -f "$1"); N=$(basename "$S" .sh)
+MON=${MON:-$(sed -n "s/^# MON=//p" "$S")}
 W=${OUT:-${XDG_CACHE_HOME:-$HOME/.cache}/lokscrn-tests}/$N; rm -rf "$W"
 E=$W/home/.local/share/gnome-shell/extensions; mkdir -p "$E" "$W/rt" "$W/svc"; chmod 700 "$W/rt"
 cp -r "$T/driver@test" "$E/"; cp -r "$P/extension" "$E/lokscrn@10sinan.github.io"
+mkdir -p "$E/lokscrn@10sinan.github.io/locale/tr/LC_MESSAGES"; msgfmt -o "$E/lokscrn@10sinan.github.io/locale/tr/LC_MESSAGES/lokscrn.mo" "$P/po/tr.po"
 glib-compile-schemas "$E/lokscrn@10sinan.github.io/schemas"
 DAMLA=damla@10sinan.github.io; [ -d "$HOME/.local/share/gnome-shell/extensions/$DAMLA" ] && cp -r "$HOME/.local/share/gnome-shell/extensions/$DAMLA" "$E/"
 service(){ printf '[D-BUS Service]\nName=%s\nExec=%s\n' "$1" "$2" > "$W/svc/$1.service"; }
 service ca.desrt.dconf /usr/libexec/dconf-service
 service org.gnome.Shell.Screencast "/usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.Shell.Screencast"
+service org.gnome.Shell.Extensions "/usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.Shell.Extensions"
 cat > "$W/bus.conf" <<XML
 <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
 <busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><servicedir>$W/svc</servicedir>

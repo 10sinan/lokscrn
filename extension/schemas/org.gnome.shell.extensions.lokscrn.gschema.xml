@@ -14,7 +14,7 @@
       <default>'island'</default><summary>Where the date appears</summary>
     </key>
     <key name="blur-strength" type="i">
-      <range min="30" max="100"/><default>60</default>
+      <range min="50" max="100"/><default>60</default>
       <summary>Blur strength; the lower limit keeps text unreadable</summary>
     </key>
     <key name="animation-speed" type="i">

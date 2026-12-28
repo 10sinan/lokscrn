@@ -4,15 +4,16 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GnomeDesktop from 'gi://GnomeDesktop';
 import Graphene from 'gi://Graphene';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import {formatDateWithCFormatString} from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import * as M from './motion.js';
 import {RevealEffect} from './reveal.js';
 
-const CLOCK_SHARE = {small: 100 / 720, medium: 150 / 720, large: 220 / 720};   // of the screen height
 const BRIGHTNESS = 0.56;
 const GUARD_MS = 400;       // an animation the compositor stopped drawing is finished this late at most
 
@@ -32,8 +33,7 @@ export class Scene {
         this._picture = picture;        // null: GNOME's blurred wallpaper is used instead
         this._date = settings.get_string('date-position');
         this._stack = settings.get_string('clock-layout') === 'stack' ? 1 : 0;
-        this._size = Math.round(Main.layoutManager.primaryMonitor.height *
-            CLOCK_SHARE[settings.get_string('clock-size')]);
+        this._size = M.clockSize(settings.get_string('clock-size'), Main.layoutManager.primaryMonitor, this._date === 'beside');
         this._blur = settings.get_int('blur-strength');
         this._speed = settings.get_int('animation-speed') / 100;
         this._state = {reveal: 0, clock: 0, shrink: 0, date: 0, pulse: 0};
@@ -64,13 +64,13 @@ export class Scene {
         this._buildClock();
         this._buildIsland();
         this._hideStock();
-        this._takePrompt();
         this._wall = new GnomeDesktop.WallClock({time_only: true});
         this._wallId = this._wall.connect('notify::clock', () => {
             this._updateTime();
             this._render();
         });
         this._updateTime();
+        this._takePrompt();
         this._render();
     }
 
@@ -157,9 +157,22 @@ export class Scene {
      */
     _takePrompt() {
         const d = this._dialog, box = d._promptBox;
+        const progress = d._setTransitionProgress, ensure = d._ensureAuthPrompt;
+        // whatever goes wrong from here on, the box must go back: root.destroy() would take it along
+        this._unhook = () => {
+            for (const id of sizeIds)
+                box.disconnect(id);
+            delete d._setTransitionProgress;
+            delete d._ensureAuthPrompt;
+            box.set({x: 0, y: 0, opacity: 255, translation_x: 0});
+            move(box, d._stack, 0);
+            for (const undo of this._promptUndo ?? [])
+                undo();
+        };
+        // messages, choices and the like change its size at any time
+        const sizeIds = ['notify::width', 'notify::height'].map(s => box.connect(s, () => this._renderSoon()));
         move(box, this._pill, -1);
 
-        const progress = d._setTransitionProgress, ensure = d._ensureAuthPrompt;
         d._setTransitionProgress = value => {
             progress.call(d, value);
             d._clock.opacity = 0;
@@ -175,21 +188,22 @@ export class Scene {
         };
         if (d._authPrompt)
             this._stylePrompt(d._authPrompt);
-        this._unhook = () => {
-            delete d._setTransitionProgress;
-            delete d._ensureAuthPrompt;
-            box.set({x: 0, y: 0, opacity: 255, translation_x: 0});
-            move(box, d._stack, 0);
-            for (const undo of this._promptUndo ?? [])
-                undo();
-        };
         this._open = d._adjustment.value;
+    }
+
+    /** Not during layout, where sizes must not be changed. */
+    _renderSoon() {
+        this._laterId ||= global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._laterId = 0;
+            this._render();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     /** Leave only the field and its messages; follow GNOME's "wrong password" shake. */
     _stylePrompt(prompt) {
         const {_userWell: user, _message: message, cancelButton: cancel} = prompt;
-        const spacer = prompt._inputWell.get_child_at_index(1);     // keeps a line free for Caps Lock
+        const spacer = prompt._capsLockWarningLabel.get_previous_sibling();     // keeps a line free for Caps Lock
         prompt.add_style_class_name('lokscrn-prompt');
         user.hide();
         cancel.hide();
@@ -226,13 +240,11 @@ export class Scene {
     }
 
     _updateTime() {
-        const [h, m] = M.splitTime(this._wall.clock);
-        this._parts[0].text = h;
-        this._parts[2].text = m;
-        const now = new Date();
-        const day = now.toLocaleDateString(undefined, {day: 'numeric', month: 'long'});
-        const weekday = now.toLocaleDateString(undefined, {weekday: 'long'});
-        this._islandDate.text = now.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long'});
+        M.splitTime(this._wall.clock).forEach((text, i) => (this._parts[i].text = text));
+        const now = new Date(), format = Shell.util_translate_time_string('%A %B %-d');     // as on GNOME's lock screen
+        const day = formatDateWithCFormatString(now, M.withoutWeekday(format));
+        const weekday = formatDateWithCFormatString(now, '%A');
+        this._islandDate.text = formatDateWithCFormatString(now, format);
         if (this._dateLabel)
             this._dateLabel.text = this._date === 'beside' ? `${day}\n${weekday}` : this._islandDate.text;
         const natural = a => a.get_preferred_size().slice(2);
@@ -270,7 +282,7 @@ export class Scene {
         const [, , promptWidth, promptHeight] = box.get_preferred_size();
         const rect = M.islandRect({
             source: this._island.rect, height: this._island.height, shrink, pulse,
-            date: inIsland, dateWidth: this._islandDateSize[0], open, prompt: {width: promptWidth + 2 * pad, height: promptHeight + 2 * pad},
+            date: inIsland, dateWidth: this._islandDateSize[0], open, prompt: {width: promptWidth + 2 * pad, height: promptHeight + 2 * pad}, bounds: m,
         });
         box.set_position(Math.round((rect.width - promptWidth) / 2), Math.round(pad));
         box.opacity = 255 * Math.min(1, Math.max(0, open * 2 - 1));
@@ -409,6 +421,9 @@ export class Scene {
 
     _forget() {
         this._stop();
+        if (this._laterId)
+            global.compositor.get_laters().remove(this._laterId);
+        this._laterId = 0;
         if (this._wallId)
             this._wall.disconnect(this._wallId);
         this._wallId = 0;

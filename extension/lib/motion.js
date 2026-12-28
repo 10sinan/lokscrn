@@ -60,18 +60,39 @@ export function clockLayout({size, widths, center, start, stack, progress, besid
     return {parts, centerX: cx, left: cx - half, right: cx + half, gap, below};
 }
 
-/** Island outline. `source` is the island (or panel clock) the animation starts from. */
-export function islandRect({source, height, shrink, date, dateWidth, open, prompt, pulse}) {
+/** Island outline, kept inside `bounds`. `source` is the island (or panel clock) the animation starts from. */
+export function islandRect({source, height, shrink, date, dateWidth, open, prompt, pulse, bounds}) {
     const u = height / 28;
     let w = mix(source.width, 40 * u, shrink) + 16 * u * pulse + date * (dateWidth + 8 * u);
     let h = mix(source.height, height, shrink);
     w = mix(w, prompt.width, open);
     h = mix(h, prompt.height, open);
-    return {x: source.x + source.width / 2 - w / 2, y: source.y, width: w, height: h};
+    let x = source.x + source.width / 2 - w / 2, y = source.y;
+    if (bounds) {
+        x = Math.max(bounds.x, Math.min(x, bounds.x + bounds.width - w));
+        y = Math.max(bounds.y, Math.min(y, bounds.y + bounds.height - h));
+    }
+    return {x, y, width: w, height: h};
 }
 
-/** "15:38" or "3∶07 PM" (GNOME uses a ratio sign and direction marks) -> ['15', '38'] */
+const CLOCK_SHARE = {small: 100 / 720, medium: 150 / 720, large: 220 / 720};   // of the screen height
+
+/** Font size in pixels; limited by the width too, for monitors standing upright. */
+export function clockSize(name, {width, height}, beside) {
+    return Math.round(Math.min(height * CLOCK_SHARE[name], width * (beside ? 0.2 : 0.3)));
+}
+
+/**
+ * "15:38" or "3∶07 PM" (GNOME uses a ratio sign and direction marks) -> ['15', ':', '38'].
+ * Any digits and separator will do; what cannot be split is shown whole.
+ */
 export function splitTime(text) {
-    const m = text.replace(/[\u200e\u200f\u202a-\u202e]/g, '').match(/(\d+)\s*[:∶]\s*(\d+)/);
-    return m ? [m[1], m[2]] : ['', ''];
+    const plain = text.replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim();
+    const m = plain.match(/(\p{Nd}+)\s*([^\p{Nd}\s])\s*(\p{Nd}+)/u);
+    return m ? [m[1], m[2] === '∶' ? ':' : m[2], m[3]] : [plain, '', ''];
+}
+
+/** "%A, %-d %B" -> "%-d %B" */
+export function withoutWeekday(format) {
+    return format.replace('%A', '').replace(/^[\s,،、]+|[\s,،、]+$/g, '');
 }

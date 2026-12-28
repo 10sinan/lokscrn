@@ -24,7 +24,7 @@ export default class LokscrnPreferences extends ExtensionPreferences {
             description: _('Changes show the next time the screen is locked.'),
         });
         page.add(look);
-        look.add(this._slider(settings, 'blur-strength', _('Blur strength'), 30, 100));
+        look.add(this._slider(settings, 'blur-strength', _('Blur strength'), 50, 100));
         look.add(this._slider(settings, 'animation-speed', _('Animation speed (%)'), 50, 200));
     }
 

@@ -63,6 +63,25 @@ test('island: empty, with date and with password have the expected widths', () =
     near(open.x + open.width / 2, 960);
 });
 test('time text is split into hours and minutes', () => {
-    assert.deepEqual(M.splitTime('15:38'), ['15', '38']); assert.deepEqual(M.splitTime(' 3∶07 PM'), ['3', '07']);
-    assert.deepEqual(M.splitTime('\u200e15\u200e∶\u200e38'), ['15', '38']); assert.deepEqual(M.splitTime('??'), ['', '']);
+    assert.deepEqual(M.splitTime('15:38'), ['15', ':', '38']); assert.deepEqual(M.splitTime(' 3∶07 PM'), ['3', ':', '07']);
+    assert.deepEqual(M.splitTime('\u200e15\u200e∶\u200e38'), ['15', ':', '38']);
+    assert.deepEqual(M.splitTime('16.11'), ['16', '.', '11']);          // Finnish
+    assert.deepEqual(M.splitTime('۱۶:۱۱'), ['۱۶', ':', '۱۱']);          // Persian
+    assert.deepEqual(M.splitTime(' noon '), ['noon', '', '']);          // never an empty clock
+});
+test('the open island stays on the monitor', () => {
+    const b = {height: 28, shrink: 1, date: 0, dateWidth: 130, open: 1, pulse: 0, prompt: {width: 360, height: 90}};
+    const bounds = {x: 1000, y: 0, width: 1920, height: 1080};
+    const at = source => M.islandRect({...b, source: {width: 100, height: 28, ...source}, bounds});
+    assert.deepEqual(at({x: 1900, y: 1050}), {x: 1770, y: 990, width: 360, height: 90});   // panel at the bottom
+    assert.equal(at({x: 1000, y: 2}).x, 1000); assert.equal(at({x: 2820, y: 2}).x, 2920 - 360);
+});
+test('the date format without its weekday', () => {
+    assert.equal(M.withoutWeekday('%A %B %-d'), '%B %-d'); assert.equal(M.withoutWeekday('%A, %-d %B'), '%-d %B');
+    assert.equal(M.withoutWeekday('%-d %B, %A'), '%-d %B');
+});
+test('the clock fits a portrait monitor', () => {
+    assert.equal(M.clockSize('medium', {width: 1920, height: 1080}, false), 225);
+    assert.ok(M.clockSize('large', {width: 1080, height: 1920}, false) * 2.85 < 1080);
+    assert.ok(M.clockSize('large', {width: 1080, height: 1920}, true) * 4.6 < 1080);
 });

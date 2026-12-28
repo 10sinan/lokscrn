@@ -7,11 +7,11 @@ keys(){ js "type('$1');1"; sleep "${2:-.9}"; }
 lock(){ js 'type(" ");Main.screenShield.lock(true);1'; sleep "${1:-2}"; }
 unlock(){ keys '~' .5; keys 'dogru^' "${1:-2.4}"; }      # the fake login service only accepts "dogru"
 
-state(){ ev 'const s=Main.screenShield,has=a=>a.name==="lokscrnScene"||a.get_children().some(has);[s.locked?"locked":"open",has(s.actor)?"ours":"stock",Main.sessionMode.currentMode,s.active?"dark":"lit"].join(" ")' | sed -E "s/.*'\"(.*)\"'.*/\1/"; }
-# expect "what" "locked ours": the state must start with that
-expect(){ local s; s=$(state); case "$s" in "$2"*) echo "ok - $1";; *) echo "NOT OK - $1: wanted '$2', got '$s'";; esac; }
+state(){ ev 'const s=Main.screenShield,has=a=>a.name==="lokscrnScene"||a.get_children().some(has);[s.locked?"locked":"open",has(s.actor)?"ours":"stock",Main.sessionMode.currentMode,s._shortLightbox.active||s._longLightbox.active?"dark":"lit"].join(" ")' | sed -E "s/.*'\"(.*)\"'.*/\1/"; }
+# expect "what" "locked ours": the state must start with that, within 2 s
+expect(){ local s i; for i in 1 2 3 4 5 6 7 8; do s=$(state); case "$s" in "$2"*) break;; esac; sleep .25; done; case "$s" in "$2"*) echo "ok - $1";; *) echo "NOT OK - $1: wanted '$2', got '$s'";; esac; }
 # expect_js "what" "JS expression": must be true
-expect_js(){ local r; r=$(ev "$2"); case "$r" in "(true, 'true')") echo "ok - $1";; *) echo "NOT OK - $1: $r";; esac; }
+expect_js(){ local r i; for i in 1 2 3 4 5 6 7 8; do r=$(ev "$2"); [ "$r" = "(true, 'true')" ] && break; sleep .25; done; case "$r" in "(true, 'true')") echo "ok - $1";; *) echo "NOT OK - $1: $r";; esac; }
 
 # frames NAME "JS" t1 t2 ...: run JS, save the screen t ms later as NAME-t.png
 frames(){ local n=$1 js=$2; shift 2; js "(()=>{const {GLib,Gio,Shell}=imports.gi;const go=t=>GLib.timeout_add(0,t,()=>{const f=Gio.File.new_for_path('$W/$n-'+t+'.png').replace(null,false,0,null);new Shell.Screenshot().screenshot(false,f,(o,r)=>{o.screenshot_finish(r);f.close(null)});return false});[$(IFS=,; echo "$*")].forEach(go);$js;return 1})()"; }
