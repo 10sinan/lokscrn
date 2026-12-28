@@ -16,6 +16,16 @@ const CLOCK_SHARE = {small: 100 / 720, medium: 150 / 720, large: 220 / 720};   /
 const BRIGHTNESS = 0.56;
 const GUARD_MS = 400;       // an animation the compositor stopped drawing is finished this late at most
 
+/** Move an actor to another parent. Clutter drops the keyboard focus on the way: put it back. */
+function move(actor, parent, index) {
+    const focus = global.stage.key_focus;
+    const focused = focus && actor.contains(focus);
+    actor.get_parent()?.remove_child(actor);
+    parent.insert_child_at_index(actor, index);
+    if (focused)
+        focus.grab_key_focus();
+}
+
 export class Scene {
     constructor({island, picture, settings}) {
         this._island = island;
@@ -147,8 +157,7 @@ export class Scene {
      */
     _takePrompt() {
         const d = this._dialog, box = d._promptBox;
-        d._stack.remove_child(box);
-        this._pill.add_child(box);
+        move(box, this._pill, -1);
 
         const progress = d._setTransitionProgress, ensure = d._ensureAuthPrompt;
         d._setTransitionProgress = value => {
@@ -169,9 +178,8 @@ export class Scene {
         this._unhook = () => {
             delete d._setTransitionProgress;
             delete d._ensureAuthPrompt;
-            box.get_parent()?.remove_child(box);
             box.set({x: 0, y: 0, opacity: 255, translation_x: 0});
-            d._stack.insert_child_at_index(box, 0);
+            move(box, d._stack, 0);
             for (const undo of this._promptUndo ?? [])
                 undo();
         };
