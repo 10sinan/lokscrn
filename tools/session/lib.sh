@@ -7,6 +7,9 @@ keys(){ js "type('$1');1"; sleep "${2:-.9}"; }
 lock(){ js 'type(" ");Main.screenShield.lock(true);1'; sleep "${1:-2}"; }
 unlock(){ keys '~' .5; keys 'dogru^' "${1:-2.4}"; }      # the fake login service only accepts "dogru"
 
+# another monitor for a moment, so that the layout really differs
+replug(){ js 'const L=Main.layoutManager;L.monitors.push({index:9,x:0,y:0,width:1,height:1,geometryScale:1});L.emit("monitors-changed");L.monitors.pop();1'; }
+
 state(){ ev 'const s=Main.screenShield,has=a=>a.name==="lokscrnScene"||a.get_children().some(has);[s.locked?"locked":"open",has(s.actor)?"ours":"stock",Main.sessionMode.currentMode,s._shortLightbox.active||s._longLightbox.active?"dark":"lit"].join(" ")' | sed -E "s/.*'\"(.*)\"'.*/\1/"; }
 # expect "what" "locked ours": the state must start with that, within 2 s
 expect(){ local s i; for i in 1 2 3 4 5 6 7 8; do s=$(state); case "$s" in "$2"*) break;; esac; sleep .25; done; case "$s" in "$2"*) echo "ok - $1";; *) echo "NOT OK - $1: wanted '$2', got '$s'";; esac; }

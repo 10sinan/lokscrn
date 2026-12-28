@@ -13,6 +13,9 @@ import {capture, findIsland} from './source.js';
 
 const HOLD_MS = 10000;      // after locking by hand the screen stays on until this much inactivity
 
+const describeMonitors = () => JSON.stringify(Main.layoutManager.monitors.map(
+    m => [m.index, m.x, m.y, m.width, m.height, m.geometryScale]).concat(Main.layoutManager.primaryIndex));
+
 export class ShieldHooks {
     constructor(settings) {
         this._settings = settings;
@@ -53,10 +56,12 @@ export class ShieldHooks {
                 // the old dialog, whose password field no longer answers.
                 if (this._scene)
                     this._drop();
-                if (shield._dialog) {
-                    group.remove_all_transitions();
-                    shield._completeDeactivate();
-                }
+                this._try(() => {
+                    if (shield._dialog) {
+                        group.remove_all_transitions();
+                        shield._completeDeactivate();
+                    }
+                });
                 this._try(() => this._begin());
             }
             original(animate);
@@ -107,10 +112,12 @@ export class ShieldHooks {
         this._wrap(shield, '_continueDeactivate', original => animate => {
             this._clearHold();
             // stay above the desktop that is about to come back until the blur is gone
-            if (this._scene?.attached) {
-                this._stayOnTop();
-                group.style = 'background-color: transparent;';     // the desktop shows below the blur
-            }
+            this._try(() => {
+                if (this._scene?.attached) {
+                    this._stayOnTop();
+                    group.style = 'background-color: transparent;';     // the desktop shows below the blur
+                }
+            });
             original(animate);
         });
 
@@ -131,9 +138,9 @@ export class ShieldHooks {
                 original(lightbox, time);
                 return;
             }
+            // GNOME reports the screen saver as active only once this has faded: that is what
+            // makes gnome-settings-daemon switch the display off
             this._holdFade = () => original(lightbox, time);
-            // the rest of the system hears about the lock at the usual moment
-            shield._setActive(true);
         });
 
         // going to sleep: skip the animation, so that the blur and GNOME's fade are drawn in time
@@ -146,12 +153,16 @@ export class ShieldHooks {
         });
         this._undo.push(() => shield._loginManager.disconnect(sleepId));
 
-        const monitorsId = Main.layoutManager.connect('monitors-changed', () => this._drop());
+        const monitorsId = Main.layoutManager.connect('monitors-changed', () => {
+            if (this._monitors !== describeMonitors())      // also sent when nothing moved, e.g. after sleep
+                this._drop();
+        });
         this._undo.push(() => Main.layoutManager.disconnect(monitorsId));
     }
 
     _begin() {
         const shield = this._shield, island = findIsland();
+        this._monitors = describeMonitors();
         let picture = null;
         try {
             picture = capture(island, [shield._longLightbox, shield._shortLightbox]);

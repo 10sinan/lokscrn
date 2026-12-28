@@ -4,7 +4,7 @@ lock; keys 'a' .8; expect_js "the field fits" "$FITS"
 js 'Main.screenShield._dialog._authPrompt.setMessage("kisa",0);1'; sleep .4; js 'Main.screenShield._dialog._authPrompt.setMessage("A long message that needs several lines, one after the other, because the fingerprint reader or the account has a lot to say about what went wrong this time.",0);1'; sleep .4
 expect_js "a longer message fits too" "$FITS"; shot message; unlock; expect "unlocks" "open stock user"
 # withdrawn, unlocked with GNOME's screen, and locked again before its curtain is gone
-lock; js 'Main.layoutManager.emit("monitors-changed");1'; sleep .4
+lock; replug; sleep .4
 js 'const s=Main.screenShield,o=s._continueDeactivate;s._continueDeactivate=a=>{s._continueDeactivate=o;o.call(s,a);imports.gi.GLib.timeout_add(0,100,()=>{s.lock(true);return false})};1'
 keys '~' .5; keys 'dogru^' 3; expect "locked again while GNOME's curtain rises" "locked ours"
 unlock; expect "and it still takes the password" "open stock user"
