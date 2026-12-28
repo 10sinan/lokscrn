@@ -1,0 +1,342 @@
+// Everything drawn on the lock screen. It lives inside GNOME's own unlock dialog, so it
+// can never outlast it: when GNOME destroys the dialog the scene is gone too.
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import GnomeDesktop from 'gi://GnomeDesktop';
+import Graphene from 'gi://Graphene';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import * as M from './motion.js';
+import {RevealEffect} from './reveal.js';
+
+const CLOCK_SHARE = {small: 100 / 720, medium: 150 / 720, large: 220 / 720};   // of the screen height
+const BRIGHTNESS = 0.56;
+const GUARD_MS = 400;       // an animation the compositor stopped drawing is finished this late at most
+
+export class Scene {
+    constructor({island, picture, settings}) {
+        this._island = island;
+        this._picture = picture;        // null: GNOME's blurred wallpaper is used instead
+        this._date = settings.get_string('date-position');
+        this._stack = settings.get_string('clock-layout') === 'stack' ? 1 : 0;
+        this._size = Math.round(Main.layoutManager.primaryMonitor.height *
+            CLOCK_SHARE[settings.get_string('clock-size')]);
+        this._blur = settings.get_int('blur-strength');
+        this._speed = settings.get_int('animation-speed') / 100;
+        this._state = {reveal: 0, clock: 0, shrink: 0, date: 0, pulse: 0};
+        this._open = 0;                 // password field, 0..1
+        this._saved = [];
+    }
+
+    get attached() {
+        return !!this._root;
+    }
+
+    /** Build the actors inside `dialog` and take GNOME's own clock etc. off screen. */
+    attach(dialog) {
+        if (this._root)
+            return;
+        this._dialog = dialog;
+        const stage = {width: global.stage.width, height: global.stage.height};
+        this._scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+
+        this._backdrop = new Clutter.Actor({name: 'lokscrnBackdrop', ...stage});
+        if (this._picture)
+            this._buildBackdrop(stage);
+        dialog.insert_child_above(this._backdrop, dialog._backgroundGroup);
+        this._root = new Clutter.Actor({name: 'lokscrnScene', ...stage});
+        dialog.add_child(this._root);
+        this._root.connect('destroy', () => this._forget());
+
+        this._buildClock();
+        this._buildIsland();
+        this._hideStock();
+        this._wall = new GnomeDesktop.WallClock({time_only: true});
+        this._wallId = this._wall.connect('notify::clock', () => {
+            this._updateTime();
+            this._render();
+        });
+        this._updateTime();
+        this._render();
+    }
+
+    _buildBackdrop(stage) {
+        this._sharp = new Clutter.Actor({...stage, content: this._picture.desktop});
+        this._backdrop.add_child(this._sharp);
+        const far = Math.hypot(Math.max(this._centerX(), stage.width - this._centerX()), stage.height);
+        this._soft = Main.layoutManager.primaryMonitor.height * 0.236;
+        this._reach = far + this._soft;
+        this._cover = new Clutter.Actor({...stage, visible: false});
+        const blurred = new St.Widget({...stage, content: this._picture.desktop});
+        blurred.add_effect(new Shell.BlurEffect({
+            brightness: BRIGHTNESS,
+            radius: Math.round(this._blur * 1.2 * Main.layoutManager.primaryMonitor.height / 1080),
+            mode: Shell.BlurMode.ACTOR,
+        }));
+        this._cover.add_child(blurred);
+        this._backdrop.add_child(this._cover);
+        this._picture.desktop = null;
+    }
+
+    _centerX() {
+        return this._island.rect.x + this._island.rect.width / 2;
+    }
+
+    _buildClock() {
+        const px = this._size / this._scale;
+        this._parts = ['', ':', ''].map(text => {
+            const label = new St.Label({
+                text, style_class: 'lokscrn-clock', style: `font-size: ${px}px;`,
+                pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
+            });
+            this._root.add_child(label);
+            return label;
+        });
+        this._dateLabel = null;
+        if (this._date !== 'island') {
+            const share = this._date === 'below' ? 0.256 : 0.288;
+            this._dateLabel = new St.Label({
+                style_class: 'lokscrn-date', style: `font-size: ${px * share}px;`, opacity: 0,
+            });
+            this._root.add_child(this._dateLabel);
+        }
+    }
+
+    _buildIsland() {
+        const {colors, height} = this._island;
+        this._colors = `background-color: ${colors.background}; border-color: ${colors.border};`;
+        this._pill = new St.Widget({name: 'lokscrnIsland', style_class: 'lokscrn-island', clip_to_allocation: true});
+        this._u = height / 28;
+        this._dot = new St.Widget({style_class: 'lokscrn-dot', width: 6 * this._u, height: 6 * this._u});
+        this._pill.add_child(this._dot);
+        this._islandDate = new St.Label({style_class: 'lokscrn-island-date', opacity: 0});
+        this._pill.add_child(this._islandDate);
+        this._root.add_child(this._pill);
+        if (this._picture?.face) {
+            const b = this._picture.faceBox;
+            this._face = new Clutter.Actor({x: b.x, y: b.y, width: b.width, height: b.height, content: this._picture.face});
+            this._root.add_child(this._face);
+            this._picture.face = null;
+        }
+        for (const part of this._parts)      // the clock flies in front of the island
+            this._root.set_child_above_sibling(part, null);
+    }
+
+    _hideStock() {
+        const d = this._dialog;
+        const keep = (actor, prop, value) => {
+            this._saved.push([actor, prop, actor[prop]]);
+            actor[prop] = value;
+        };
+        keep(d._clock, 'opacity', 0);
+        keep(d._notificationsBox, 'opacity', 0);
+        if (this._cover)
+            keep(d._backgroundGroup, 'visible', false);
+        const own = d._setTransitionProgress;
+        d._setTransitionProgress = progress => {
+            own.call(d, progress);
+            d._clock.opacity = 0;
+        };
+        this._unhook = () => delete d._setTransitionProgress;
+    }
+
+    _updateTime() {
+        const [h, m] = M.splitTime(this._wall.clock);
+        this._parts[0].text = h;
+        this._parts[2].text = m;
+        const now = new Date();
+        const day = now.toLocaleDateString(undefined, {day: 'numeric', month: 'long'});
+        const weekday = now.toLocaleDateString(undefined, {weekday: 'long'});
+        this._islandDate.text = now.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long'});
+        if (this._dateLabel)
+            this._dateLabel.text = this._date === 'beside' ? `${day}\n${weekday}` : this._islandDate.text;
+        const natural = a => a.get_preferred_size().slice(2);
+        this._sizes = this._parts.map(natural);
+        this._islandDateSize = natural(this._islandDate);
+        this._dateSize = this._dateLabel ? natural(this._dateLabel) : [0, 0];
+    }
+
+    _render() {
+        if (!this._root)
+            return;
+        const {reveal, clock, shrink, date, pulse} = this._state;
+        const m = Main.layoutManager.primaryMonitor;
+
+        if (this._cover) {
+            this._cover.visible = reveal > 0;
+            if (reveal < 1 && !this._mask) {
+                this._mask = new RevealEffect();
+                this._cover.add_effect(this._mask);
+                this._mask.setUniform('area', this._cover.width, this._cover.height);
+                this._mask.setUniform('center', this._centerX(), this._island.rect.y + this._island.rect.height / 2);
+                this._mask.setUniform('soft', this._soft);
+            } else if (reveal >= 1 && this._mask) {
+                this._cover.remove_effect(this._mask);   // nothing left to mask: draw it plainly
+                this._mask = null;
+            }
+            this._mask?.setUniform('radius', reveal * this._reach);
+        } else {
+            this._dialog._backgroundGroup.opacity = 255 * reveal;
+        }
+
+        // island
+        const inIsland = this._date === 'island' ? date : 0;
+        const rect = M.islandRect({
+            source: this._island.rect, height: this._island.height, shrink, pulse,
+            date: inIsland, dateWidth: this._islandDateSize[0], open: this._open, prompt: {width: 0, height: 0},
+        });
+        this._pill.set_position(rect.x, rect.y);
+        this._pill.set_size(rect.width, rect.height);
+        const radius = Math.round(Math.min(26 * this._u, rect.height / 2) / this._scale);
+        if (radius !== this._radius)
+            this._pill.style = `${this._colors} border-radius: ${this._radius = radius}px;`;
+        const u = this._u, wide = 6 * u + inIsland * (this._islandDateSize[0] + 8 * u);
+        const x0 = (rect.width - wide) / 2;
+        this._dot.set_position(x0, (rect.height - 6 * u) / 2);
+        this._dot.opacity = this._face ? 255 * Math.min(1, shrink * 2) : 255;
+        this._islandDate.set_position(x0 + 14 * u, (rect.height - this._islandDateSize[1]) / 2 + (1 - inIsland) * 16 * u);
+        this._islandDate.opacity = 255 * Math.min(1, Math.max(0, inIsland * 1.5 - 0.5));
+        if (this._face)
+            this._face.opacity = 255 * Math.max(0, 1 - shrink * 4);
+
+        // clock and the date next to it
+        const [size] = [this._size], from = this._island.clock;
+        const beside = this._date === 'beside' ? date : 0;
+        const small = from ? from.height / this._sizes[1][1] : 14 * u / size;
+        const layout = M.clockLayout({
+            size, widths: this._sizes.map(s => s[0]), stack: this._stack, progress: clock,
+            center: {x: m.x + m.width / 2, y: m.y + m.height / 2},
+            start: {
+                x: from ? from.x + from.width / 2 : this._centerX(),
+                y: from ? from.y + from.height / 2 : this._island.rect.y + this._island.rect.height / 2,
+                scale: small,
+            },
+            beside, besideWidth: this._dateSize[0],
+        });
+        layout.parts.forEach((p, i) => {
+            const label = this._parts[i], [w, h] = this._sizes[i];
+            label.set_position(Math.round(p.x - w / 2), Math.round(p.y - h / 2));
+            label.set_scale(p.scale, p.scale);
+            label.opacity = 255 * p.opacity;
+        });
+        if (this._dateLabel) {
+            const [w, h] = this._dateSize, away = 1 - date;
+            if (this._date === 'below')
+                this._dateLabel.set_position(layout.centerX - w / 2, layout.below - away * size * 0.3 - h / 2);
+            else
+                this._dateLabel.set_position(layout.right + layout.gap - away * size * 0.5, m.y + m.height / 2 - h / 2);
+            this._dateLabel.opacity = 255 * Math.min(1, Math.max(0, date * 1.4 - 0.4));
+        }
+    }
+
+    // ---- motion ----
+
+    _run(ms, step, done) {
+        this._stop();
+        const finish = () => {
+            this._stop();
+            try {
+                step(1);
+            } finally {
+                done?.();
+            }
+        };
+        ms = St.Settings.get().enable_animations ? ms / this._speed * St.Settings.get().slow_down_factor : 0;
+        if (!ms) {
+            finish();
+            return;
+        }
+        this._finish = finish;
+        this._timeline = new Clutter.Timeline({actor: this._root, duration: ms});
+        this._timeline.connect('new-frame', t => step(t.get_progress()));
+        this._timeline.connect('completed', finish);
+        this._timeline.start();
+        this._guard = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms + GUARD_MS, () => {
+            this._guard = 0;
+            finish();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** Drop the running animation where it is, without its `done`. */
+    _stop() {
+        if (this._guard)
+            GLib.source_remove(this._guard);
+        this._guard = 0;
+        this._finish = null;
+        this._timeline?.stop();
+        this._timeline = null;
+    }
+
+    /** Jump to the end of whatever is running. */
+    finishNow() {
+        this._finish?.();
+    }
+
+    lock(done) {
+        this._run(M.LOCK_MS, p => {
+            this._state = M.lockFrame(p * M.LOCK_MS, this._date);
+            if (p >= 1)
+                this._settle();
+            this._render();
+        }, done);
+    }
+
+    /** Locked without an animation (idle, suspend, screen already dark). */
+    showLocked() {
+        this._stop();
+        this._state = M.lockFrame(M.LOCK_MS, this._date);
+        this._settle();
+        this._render();
+    }
+
+    _settle() {
+        this._sharp?.destroy();     // from here on only the blurred picture is left
+        this._sharp = null;
+        this._face?.destroy();
+        this._face = null;
+    }
+
+    unlock(done, onFrame) {
+        const from = this._state, open = this._open;
+        this._settle();
+        this._run(M.UNLOCK_MS, p => {
+            const f = M.unlockFrame(p);
+            for (const key of ['reveal', 'clock', 'shrink', 'date'])
+                this._state[key] = from[key] * f[key];
+            this._state.pulse = 0;
+            this._open = open * f.date;
+            this._render();
+            onFrame?.();
+        }, done);
+        this._state = {...from};
+    }
+
+    // ---- end ----
+
+    _forget() {
+        this._stop();
+        if (this._wallId)
+            this._wall.disconnect(this._wallId);
+        this._wallId = 0;
+        this._wall?.run_dispose();
+        this._wall = this._root = this._backdrop = this._cover = this._sharp = this._face = this._mask = null;
+    }
+
+    /** Give GNOME's own lock screen back (error, or the extension was turned off while locked). */
+    detach() {
+        if (!this._root)
+            return;
+        this._unhook?.();
+        for (const [actor, prop, value] of this._saved)
+            actor[prop] = value;
+        this._dialog._backgroundGroup.opacity = 255;
+        const {_backdrop: backdrop, _root: root} = this;
+        root.destroy();
+        backdrop.destroy();
+        this._dialog._setTransitionProgress(this._dialog._adjustment.value);
+    }
+}

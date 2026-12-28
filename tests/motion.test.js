@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as M from '../extension/lib/motion.js';
+
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not near ${b}`);
+
+test('easing curves start at 0, end at 1 and clamp outside', () => {
+    for (const f of [M.easeInOut, M.easeOut, p => M.spring(p, 0.8)]) {
+        near(f(0), 0); assert.equal(f(1), 1); near(f(-1), 0); assert.equal(f(2), 1);
+    }
+});
+test('lock: starts as the plain desktop, ends exactly locked', () => {
+    const a = M.lockFrame(0), z = M.lockFrame(M.LOCK_MS);
+    assert.deepEqual(a, {reveal: 0, clock: 0, shrink: 0, date: 0, pulse: 0});
+    assert.deepEqual(z, {reveal: 1, clock: 1, shrink: 1, date: 1, pulse: 0});
+});
+test('lock: the clock never runs ahead of the blur', () => {
+    // travel is measured on a 16:9 screen, blur radius reaches the far corner
+    for (let t = 0; t <= M.LOCK_MS; t += 10) {
+        const f = M.lockFrame(t), blur = f.reveal * 1140 - 170, clock = 18 + f.clock * 342;
+        if (f.clock > 0.05)
+            assert.ok(blur > clock, `at ${t} ms blur ${blur} clock ${clock}`);
+    }
+});
+test('lock: a date next to the clock waits until the clock has nearly landed', () => {
+    for (const where of ['below', 'beside']) {
+        assert.equal(M.lockFrame(700, where).date, 0);
+        assert.equal(M.lockFrame(M.LOCK_MS, where).date, 1);
+    }
+    assert.ok(M.lockFrame(700, 'island').date > 0);
+});
+test('unlock: date leaves first, everything ends at 0', () => {
+    assert.deepEqual(M.unlockFrame(0), {reveal: 1, clock: 1, shrink: 1, date: 1});
+    const m = M.unlockFrame(0.46);
+    assert.equal(m.date, 0); assert.ok(m.clock > 0.5);
+    assert.deepEqual(M.unlockFrame(1), {reveal: 0, clock: 0, shrink: 0, date: 0});
+});
+const base = {size: 200, widths: [240, 60, 240], center: {x: 960, y: 540}, start: {x: 960, y: 16, scale: 0.07}, stack: 0, progress: 1, beside: 0, besideWidth: 0};
+test('clock layout: row is centred and in order', () => {
+    const {parts} = M.clockLayout(base);
+    near(parts[0].x, 960 - 150); near(parts[2].x, 960 + 150); near(parts[1].x, 960);
+    assert.ok(parts.every(p => p.y === 540 && p.scale === 1 && p.opacity === 1));
+});
+test('clock layout: stacked puts hours over minutes and hides the colon', () => {
+    const {parts} = M.clockLayout({...base, stack: 1});
+    near(parts[0].x, 960); near(parts[2].x, 960);
+    assert.ok(parts[0].y < 540 && parts[2].y > 540); assert.equal(parts[1].opacity, 0);
+});
+test('clock layout: progress 0 sits on the island clock', () => {
+    const {parts} = M.clockLayout({...base, stack: 1, progress: 0});
+    assert.ok(parts.every(p => p.y === 16 && p.scale === 0.07)); near(parts[1].x, 960); assert.equal(parts[1].opacity, 1);
+});
+test('clock layout: clock and a date beside it are centred together', () => {
+    const {left, right, gap} = M.clockLayout({...base, beside: 1, besideWidth: 300});
+    near((left + right + gap + 300) / 2, 960);
+});
+test('island: empty, with date and with password have the expected widths', () => {
+    const b = {source: {x: 900, y: 2, width: 120, height: 28}, height: 28, dateWidth: 130, prompt: {width: 360, height: 90}};
+    const at = o => M.islandRect({...b, shrink: 1, date: 0, open: 0, pulse: 0, ...o});
+    assert.deepEqual(at({shrink: 0}), {x: 900, y: 2, width: 120, height: 28});
+    assert.equal(at({}).width, 40); assert.equal(at({date: 1}).width, 40 + 130 + 8);
+    const open = at({date: 1, open: 1}); assert.equal(open.width, 360); assert.equal(open.height, 90);
+    near(open.x + open.width / 2, 960);
+});
+test('time text is split into hours and minutes', () => {
+    assert.deepEqual(M.splitTime('15:38'), ['15', '38']); assert.deepEqual(M.splitTime(' 3∶07 PM'), ['3', '07']);
+    assert.deepEqual(M.splitTime('\u200e15\u200e∶\u200e38'), ['15', '38']); assert.deepEqual(M.splitTime('??'), ['', '']);
+});

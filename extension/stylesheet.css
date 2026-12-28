@@ -1,0 +1,5 @@
+.lokscrn-island { border-width: 1px; }
+.lokscrn-dot { border-radius: 99px; background-color: #6ee09a; }
+.lokscrn-island-date { font-size: 10.5pt; font-weight: 700; color: #ffffff; }
+.lokscrn-clock { font-weight: 700; font-feature-settings: "tnum"; color: #ffffff; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.4); }
+.lokscrn-date { font-weight: 600; color: #ffffff; text-shadow: 0 4px 26px rgba(0, 0, 0, 0.45); }

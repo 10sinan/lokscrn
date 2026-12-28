@@ -1,0 +1,77 @@
+// Pure numbers behind the animation: no GNOME imports, unit-tested in tests/.
+//
+// Progress values run from 0 (plain desktop) to 1 (locked):
+//   reveal  blur spreading out of the island      clock  clock flying to the centre
+//   shrink  island closing behind the clock       date   date appearing
+
+export const LOCK_MS = 1500;
+export const UNLOCK_MS = 820;
+
+const clamp = p => Math.min(1, Math.max(0, p));
+export const mix = (a, b, t) => a + (b - a) * t;
+export const easeOut = p => 1 - (1 - clamp(p)) ** 3;
+export function easeInOut(p) {
+    p = clamp(p);
+    return p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
+}
+/** Damped spring from 0 to 1; damping < 1 overshoots a little, always ends exactly at 1. */
+export function spring(p, damping) {
+    p = clamp(p);
+    if (p === 0 || p === 1)
+        return p;
+    const w = 11, d = w * Math.sqrt(1 - damping * damping);
+    return 1 - Math.exp(-damping * w * p) * (Math.cos(d * p) + damping * w / d * Math.sin(d * p));
+}
+
+/** State `t` ms into locking. A date outside the island waits for the clock to land. */
+export function lockFrame(t, datePosition = 'island') {
+    return {
+        reveal: easeInOut(t / 700),
+        clock: spring((t - 260) / 890, 0.8),
+        shrink: easeInOut(t / 520),
+        date: datePosition === 'island' ? spring((t - 430) / 800, 0.86) : easeOut((t - 800) / 650),
+        pulse: t > 0 && t < 300 ? Math.sin(Math.PI * t / 300) : 0,
+    };
+}
+
+/** State at progress `p` (0..1) of unlocking. */
+export function unlockFrame(p) {
+    const back = 1 - easeInOut(p);
+    return {reveal: back, clock: back, shrink: back, date: 1 - easeOut(p * 2.2)};
+}
+
+/**
+ * Where hours, colon and minutes are. `size` is the font size they are drawn at,
+ * `widths` their widths at that size, `start` the small clock inside the island.
+ */
+export function clockLayout({size, widths, center, start, stack, progress, beside, besideWidth}) {
+    const [h, c, m] = widths, total = h + c + m;
+    const gap = size * 0.24;
+    const half = mix(total / 2, Math.max(h, m) / 2, stack);
+    const cx = center.x - beside * (besideWidth + gap) / 2;
+    const across = [h / 2 - total / 2, h + c / 2 - total / 2, total / 2 - m / 2];
+    const parts = across.map((x, i) => ({
+        x: mix(start.x + x * start.scale, cx + x * (1 - stack), progress),
+        y: mix(start.y, center.y + (i - 1) * 0.4 * size * stack, progress),
+        scale: mix(start.scale, 1, progress),
+        opacity: i === 1 ? 1 - stack * clamp(progress * 2) : 1,
+    }));
+    const below = center.y + size * (mix(0.36, 0.78, stack) + 0.3);
+    return {parts, centerX: cx, left: cx - half, right: cx + half, gap, below};
+}
+
+/** Island outline. `source` is the island (or panel clock) the animation starts from. */
+export function islandRect({source, height, shrink, date, dateWidth, open, prompt, pulse}) {
+    const u = height / 28;
+    let w = mix(source.width, 40 * u, shrink) + 16 * u * pulse + date * (dateWidth + 8 * u);
+    let h = mix(source.height, height, shrink);
+    w = mix(w, prompt.width, open);
+    h = mix(h, prompt.height, open);
+    return {x: source.x + source.width / 2 - w / 2, y: source.y, width: w, height: h};
+}
+
+/** "15:38" or "3∶07 PM" (GNOME uses a ratio sign and direction marks) -> ['15', '38'] */
+export function splitTime(text) {
+    const m = text.replace(/[\u200e\u200f\u202a-\u202e]/g, '').match(/(\d+)\s*[:∶]\s*(\d+)/);
+    return m ? [m[1], m[2]] : ['', ''];
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.lokscrn" path="/org/gnome/shell/extensions/lokscrn/">
+    <key name="clock-size" type="s">
+      <choices><choice value="small"/><choice value="medium"/><choice value="large"/></choices>
+      <default>'medium'</default><summary>Size of the clock</summary>
+    </key>
+    <key name="clock-layout" type="s">
+      <choices><choice value="row"/><choice value="stack"/></choices>
+      <default>'row'</default><summary>Hours and minutes side by side or stacked</summary>
+    </key>
+    <key name="date-position" type="s">
+      <choices><choice value="island"/><choice value="below"/><choice value="beside"/></choices>
+      <default>'island'</default><summary>Where the date appears</summary>
+    </key>
+    <key name="blur-strength" type="i">
+      <range min="30" max="100"/><default>60</default>
+      <summary>Blur strength; the lower limit keeps text unreadable</summary>
+    </key>
+    <key name="animation-speed" type="i">
+      <range min="50" max="200"/><default>100</default><summary>Animation speed in percent</summary>
+    </key>
+  </schema>
+</schemalist>
