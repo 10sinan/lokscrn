@@ -51,8 +51,10 @@ export class IslandRow {
     }
 
     _icon(parent, fallback = null, size = 15) {
+        const iconSize = Math.round(size * this._u / this._scale), side = iconSize * this._scale;
         const icon = new St.Icon({
-            icon_size: Math.round(size * this._u / this._scale), style_class: 'lokscrn-island-icon',
+            icon_size: iconSize, style_class: 'lokscrn-island-icon',
+            width: side, height: side,      // it has no size of its own before it has been on screen
             y_align: Clutter.ActorAlign.CENTER, y_expand: true, fallback_icon_name: fallback,
         });
         parent?.add_child(icon);
