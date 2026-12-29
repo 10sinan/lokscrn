@@ -1,4 +1,4 @@
-// Test only: stand-in for GDM and logind on a private bus. Accepts the password "dogru".
+// Test only: stand-in for GDM and logind on a private bus. Accepts the password "right".
 import Gio from 'gi://Gio'; import GLib from 'gi://GLib'; import Gdm from 'gi://Gdm?version=1.0';
 const xml = c => { const s = new GLib.String(''); c.interface_info().generate_xml(0, s); return `<node>${s.str}</node>`; };
 const res = n => new TextDecoder().decode(Gio.Resource.load('/usr/share/gnome-shell/gnome-shell-dbus-interfaces.gresource').lookup_data(`/org/gnome/shell/dbus-interfaces/${n}.xml`, 0).get_data());
@@ -10,8 +10,8 @@ function verifier(conn) {
     o = Gio.DBusExportedObject.wrapJSObject(xml(Gdm.UserVerifier), {
         EnableExtensions() {}, BeginVerification() { ask(); }, Cancel() { log('cancel'); },
         BeginVerificationForUser(s) { log('begin ' + s); if (s === S) ask(); else em('ServiceUnavailable', '(ss)', s, ''); },
-        AnswerQuery(s, a) { log('answer ' + (a === 'dogru' ? 'ok' : 'wrong'));
-            GLib.timeout_add(0, 150, () => { if (a === 'dogru') { em('VerificationComplete', '(s)', S); GLib.timeout_add(0, 60, () => { sess.emit_signal('Unlock', null); return false; }); }
+        AnswerQuery(s, a) { log('answer ' + (a === 'right' ? 'ok' : 'wrong'));
+            GLib.timeout_add(0, 150, () => { if (a === 'right') { em('VerificationComplete', '(s)', S); GLib.timeout_add(0, 60, () => { sess.emit_signal('Unlock', null); return false; }); }
                 else { em('Problem', '(ss)', S, 'Sorry, that didn’t work. Please try again.'); em('VerificationFailed', '(s)', S); em('ConversationStopped', '(s)', S); } return false; }); },
     });
     o.export(conn, '/org/gnome/DisplayManager/Session'); keep.push(o);
