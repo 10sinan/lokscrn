@@ -9,4 +9,4 @@ First release. GNOME Shell 50 only.
 - Starts from the island of [Damla](https://github.com/10sinan/damla) if it is there, otherwise from the panel clock.
 - Settings: clock size and layout, where the date goes, blur strength, animation speed.
 - English and Turkish.
-- If anything fails, GNOME's own lock screen shows and the session stays locked.
+- If Lokscrn cannot draw its screen, GNOME's own lock screen shows instead; the session stays locked.

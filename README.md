@@ -59,9 +59,10 @@ With [Damla](https://github.com/10sinan/damla) installed, everything starts from
 ## Good to know
 
 - **GNOME does the locking and checks the password.** Lokscrn only changes the look and never reads what you type.
-- **If something goes wrong,** Lokscrn withdraws and GNOME's own lock screen shows. The session stays locked.
+- **If Lokscrn cannot draw its screen, or the monitors change while locked,** GNOME's own lock screen shows instead, including its notifications if you allow them there. The session stays locked.
 - **What you see behind the clock is your blurred desktop.** Text of normal size cannot be read, but the position and colours of windows can be made out.
-- **Notifications are not shown on the lock screen.**
+- **Notifications, media controls and the top bar are not shown on the lock screen.** That includes the keyboard layout, accessibility and quick settings menus. Switching the layout with the keyboard still works.
+- **If the computer goes to sleep within a second or two of unlocking,** the desktop may be visible for a moment on waking. The session is locked all the same.
 - **After locking by hand,** the screen goes dark once nothing has been touched for 10 seconds.
 
 Found a problem? [Report it](https://github.com/10sinan/lokscrn/issues). The output of `journalctl --user -b | grep lokscrn` helps a lot.
