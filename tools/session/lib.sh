@@ -5,7 +5,7 @@ js(){ ev "$1" >/dev/null; }
 keyboard(){ js 'const {Clutter,GLib}=imports.gi; globalThis.KB=global.stage.context.get_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE); globalThis.press=k=>{const t=GLib.get_monotonic_time();KB.notify_keyval(t,k,Clutter.KeyState.PRESSED);KB.notify_keyval(t+1,k,Clutter.KeyState.RELEASED)}; globalThis.type=s=>{[...s].forEach((c,i)=>GLib.timeout_add(0,60*i,()=>{press(c==="^"?Clutter.KEY_Return:c==="~"?Clutter.KEY_Escape:c.charCodeAt(0));return false}))}; 1'; }
 keys(){ js "type('$1');1"; sleep "${2:-.9}"; }
 lock(){ js 'type(" ");Main.screenShield.lock(true);1'; sleep "${1:-2}"; }
-unlock(){ keys '~' .5; keys 'dogru^' "${1:-2.4}"; }      # the fake login service only accepts "dogru"
+unlock(){ keys '~' .5; keys 'right^' "${1:-2.4}"; }      # the fake login service only accepts "right"
 
 # another monitor for a moment, so that the layout really differs
 replug(){ js 'const L=Main.layoutManager;L.monitors.push({index:9,x:0,y:0,width:1,height:1,geometryScale:1});L.emit("monitors-changed");L.monitors.pop();1'; }

@@ -4,7 +4,7 @@
 # usage: tools/session/demo.sh
 if [ -z "$W" ]; then        # started by hand: run this same file as a scenario, then put the film together
     T=$(dirname "$(readlink -f "$0")"); I=$T/../../docs/img; mkdir -p "$I"
-    export LANG=tr_TR.UTF-8 OUT=${OUT:-${XDG_CACHE_HOME:-$HOME/.cache}/lokscrn-tests}; F=$OUT/demo
+    export LANG=en_US.UTF-8 OUT=${OUT:-${XDG_CACHE_HOME:-$HOME/.cache}/lokscrn-tests}; F=$OUT/demo
     "$T/run.sh" "$0" | tee /dev/stderr | grep -q "NOT OK\|SHELL" && exit 1
     list(){ ls "$F" | grep "^$1-" | sort -t- -k2 -n | sed "s|^|$F/|"; }
     # the pictures of one part, the last one for longer
@@ -26,6 +26,6 @@ js "imports.gi.St.Settings.get().slow_down_factor=$SLOW;1"
 js 'press(32);1'; sleep .5       # well before locking: a key press opens the password field
 film a 'Main.screenShield.lock(true)' 6400; expect "locks" "locked ours"
 shot locked
-film b '[..."dogru"].forEach((c,i)=>GLib.timeout_add(0,i?1100+350*i:1,()=>{press(c.charCodeAt(0));return false}))' 3400
+film b '[..."right"].forEach((c,i)=>GLib.timeout_add(0,i?1100+350*i:1,()=>{press(c.charCodeAt(0));return false}))' 3400
 shot password
 film c 'press(imports.gi.Clutter.KEY_Return)' 5600; expect "unlocks" "open stock"

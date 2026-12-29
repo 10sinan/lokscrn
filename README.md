@@ -2,77 +2,76 @@
 
 # Lokscrn
 
-### Ekran, olduğu yerde kilitlensin.
+### Lock the screen right where it is.
 
-Masaüstün yerinde kalır ve bulanıklaşır. Saat ortaya uçar. Parolanı üstteki adaya yazarsın.<br>
-<sub><i>A GNOME lock screen that stays in place: the desktop blurs, the clock flies to the centre, the island takes your password.</i></sub>
+Your desktop stays in place and blurs. The clock flies to the centre. You type your password into the island at the top.
 
-![GNOME Shell 50](https://img.shields.io/badge/GNOME_Shell-50-4a86cf?style=flat-square&logo=gnome&logoColor=white) ![Lisans](https://img.shields.io/badge/lisans-GPL--3.0-5ee6b5?style=flat-square)
+![GNOME Shell 50](https://img.shields.io/badge/GNOME_Shell-50-4a86cf?style=flat-square&logo=gnome&logoColor=white) ![License](https://img.shields.io/badge/license-GPL--3.0-5ee6b5?style=flat-square)
 
-<img src="docs/img/demo.gif" width="840" alt="Ekran kilitleniyor, parola yazılıyor ve masaüstü geri geliyor">
+<img src="docs/img/demo.gif" width="840" alt="The screen locks, a password is typed and the desktop comes back">
 
 </div>
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/img/locked.png" alt="Kilitli ekran: ortada saat, adada tarih"><br><sub>Kilitliyken adada tarih durur.</sub></td>
-<td width="50%" align="center"><img src="docs/img/password.png" alt="Ada açılmış, içinde parola alanı var"><br><sub>Bir tuşa basınca ada parola alanına açılır.</sub></td>
+<td width="50%" align="center"><img src="docs/img/locked.png" alt="Locked screen: the clock in the centre, the date in the island"><br><sub>While locked, the island shows the date.</sub></td>
+<td width="50%" align="center"><img src="docs/img/password.png" alt="The island has opened and holds the password field"><br><sub>Press a key and it opens into the password field.</sub></td>
 </tr>
 </table>
 
-## Kurulum
+## Install
 
-GNOME Shell **50** gerekir.
+Requires GNOME Shell **50**.
 
-1. [Son sürümden](https://github.com/10sinan/lokscrn/releases/latest) `lokscrn@10sinan.github.io.shell-extension.zip` dosyasını indir.
-2. İndirdiğin klasörde kur:
+1. Download `lokscrn@10sinan.github.io.shell-extension.zip` from the [latest release](https://github.com/10sinan/lokscrn/releases/latest).
+2. Install it from the folder you downloaded it to:
 
    ```bash
    gnome-extensions install --force lokscrn@10sinan.github.io.shell-extension.zip
    ```
 
-3. Oturumu bir kez kapatıp aç, sonra etkinleştir:
+3. Log out and back in, then turn it on:
 
    ```bash
    gnome-extensions enable lokscrn@10sinan.github.io
    ```
 
-Denemek için <kbd>Super</kbd>+<kbd>L</kbd>. Güncellemek için 2. adımı yeni zip'le tekrarla, sonra oturumu kapatıp aç.
+Press <kbd>Super</kbd>+<kbd>L</kbd> to try it. To update, repeat step 2 with the new zip, then log out and back in.
 
-Kaldırmak için: `gnome-extensions uninstall lokscrn@10sinan.github.io`
+To remove it: `gnome-extensions uninstall lokscrn@10sinan.github.io`
 
-## Ayarlar
+## Settings
 
-Uzantılar uygulamasından ya da `gnome-extensions prefs lokscrn@10sinan.github.io` ile:
+In the Extensions app, or with `gnome-extensions prefs lokscrn@10sinan.github.io`:
 
-| Ayar | Seçenekler |
+| Setting | Options |
 |---|---|
-| Saat boyu | küçük, **orta**, büyük |
-| Saat düzeni | **yan yana**, alt alta |
-| Tarih | **adada**, saatin altında, saatin yanında |
-| Bulanıklık gücü | 50–100 (**60**) |
-| Animasyon hızı | %50–200 (**%100**) |
+| Clock size | small, **medium**, large |
+| Clock layout | **side by side**, stacked |
+| Date | **in the island**, below the clock, next to the clock |
+| Blur strength | 50–100 (**60**) |
+| Animation speed | 50–200% (**100%**) |
 
-Kalın olanlar varsayılandır. GNOME'da animasyonlar kapalıysa ekran animasyonsuz kilitlenir.
+Defaults are in bold. If animations are turned off in GNOME, the screen locks without them.
 
-[Damla](https://github.com/10sinan/damla) kuruluysa her şey onun ortadaki adasından başlar (görsellerdeki gibi). Kurulu değilse paneldeki saatten başlar.
+With [Damla](https://github.com/10sinan/damla) installed, everything starts from its centre island, as in the pictures. Without it, everything starts from the panel clock.
 
-## Bilmen gerekenler
+## Good to know
 
-- **Kilidi ve parola denetimini GNOME yapar.** Lokscrn yalnızca görünümü değiştirir, yazdığın parolaya bakmaz.
-- **Bir şey ters giderse** Lokscrn çekilir ve GNOME'un kendi kilit ekranı gelir. Oturum kilitli kalır.
-- **Arkada görünen, bulanık masaüstündür.** Normal boydaki yazılar okunmaz, ama pencerelerin yeri ve renkleri seçilebilir.
-- **Bildirimler kilit ekranında gösterilmez.**
-- **Elle kilitleyince** ekran, 10 saniye hiçbir şeye dokunmazsan kararır.
+- **GNOME does the locking and checks the password.** Lokscrn only changes the look and never reads what you type.
+- **If something goes wrong,** Lokscrn withdraws and GNOME's own lock screen shows. The session stays locked.
+- **What you see behind the clock is your blurred desktop.** Text of normal size cannot be read, but the position and colours of windows can be made out.
+- **Notifications are not shown on the lock screen.**
+- **After locking by hand,** the screen goes dark once nothing has been touched for 10 seconds.
 
-Sorun mu var? [Bildir](https://github.com/10sinan/lokscrn/issues). `journalctl --user -b | grep lokscrn` çıktısını da eklersen işimiz kolaylaşır.
+Found a problem? [Report it](https://github.com/10sinan/lokscrn/issues). The output of `journalctl --user -b | grep lokscrn` helps a lot.
 
-## Geliştirme
+## Development
 
-- `extension/` eklenti, `po/` çeviriler
-- `npm test` animasyon ve yerleşim hesapları
-- `npm run test:session` atılabilir GNOME oturumlarını sahte bir giriş hizmetiyle kilitleyip açar. `PACK=dist/….zip` verilirse hazır paketi sınar.
-- `npm run pack` paketi `dist/` içine üretir ve denetler
-- `tools/session/demo.sh` bu sayfadaki görselleri yeniden çeker
+- `extension/` the extension, `po/` translations
+- `npm test` motion and layout calculations
+- `npm run test:session` locks and unlocks throwaway GNOME sessions with a fake login service. Set `PACK=dist/….zip` to test the built package.
+- `npm run pack` builds the package into `dist/` and checks it
+- `tools/session/demo.sh` films the pictures on this page again
 
-Lisans: [GPL-3.0](LICENSE)
+License: [GPL-3.0](LICENSE)
