@@ -161,7 +161,7 @@ export class ShieldHooks {
     }
 
     _begin() {
-        const shield = this._shield, island = findIsland();
+        const shield = this._shield, island = findIsland(this._settings.get_boolean('follow-damla'));
         this._monitors = describeMonitors();
         let picture = null;
         try {

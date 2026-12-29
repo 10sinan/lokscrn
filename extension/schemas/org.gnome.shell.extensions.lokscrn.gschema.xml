@@ -20,5 +20,8 @@
     <key name="animation-speed" type="i">
       <range min="50" max="200"/><default>100</default><summary>Animation speed in percent</summary>
     </key>
+    <key name="follow-damla" type="b">
+      <default>true</default><summary>Use the colours and the language of Damla, if it is there</summary>
+    </key>
   </schema>
 </schemalist>

@@ -24,8 +24,29 @@ function rectOf(actor) {
 
 const css = c => `rgba(${c.red}, ${c.green}, ${c.blue}, ${(c.alpha / 255).toFixed(3)})`;
 
-/** Island to start from: {rect, clock, colors, actors to hide}. Never null. */
-export function findIsland() {
+const PLAIN = {background: 'rgba(0, 0, 0, 1)', border: 'rgba(255, 255, 255, 0.12)'};
+
+/** Accent colour and language of Damla, which GNOME turns off while the screen is locked. {} without it. */
+function damlaStyle() {
+    try {
+        const style = Main.extensionManager.lookup('damla@10sinan.github.io')?.stateObj?.lockScreenStyle?.();
+        if (style?.version !== 1)
+            return {};
+        return {
+            accent: /^#[0-9a-f]{6}$/i.test(style.accent) ? style.accent : null,
+            language: /^[a-z]{2,3}$/.test(style.language) ? style.language : null,
+        };
+    } catch (e) {
+        logError(e, "[lokscrn] cannot read Damla's style");
+        return {};
+    }
+}
+
+/**
+ * Island to start from: {rect, clock, colors, actors to hide}. Never null.
+ * With `follow` it keeps Damla's look: colours, accent and language.
+ */
+export function findIsland(follow = true) {
     const compact = Math.max(18, Main.panel.height - 4);
     const hit = Main.layoutManager.uiGroup.get_children()
         .find(a => a.mapped && a.has_style_class_name?.('di-hitbox-center'));
@@ -39,7 +60,8 @@ export function findIsland() {
             clock: clock?.mapped ? rectOf(clock) : null,
             clockActor: clock,
             actor: hit,
-            colors: {background: css(node.get_background_color()), border: css(node.get_border_color(0))},
+            colors: follow ? {background: css(node.get_background_color()), border: css(node.get_border_color(0))} : PLAIN,
+            ...follow ? damlaStyle() : {},
         };
     }
     // no Damla: grow out of the panel clock
@@ -53,7 +75,7 @@ export function findIsland() {
         clock: label?.mapped ? rectOf(label) : null,
         clockActor: label,
         actor: box ?? null,
-        colors: {background: 'rgba(0, 0, 0, 1)', border: 'rgba(255, 255, 255, 0.12)'},
+        colors: PLAIN,
     };
 }
 

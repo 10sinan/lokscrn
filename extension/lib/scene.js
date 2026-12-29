@@ -122,6 +122,8 @@ export class Scene {
         this._pill = new St.Widget({name: 'lokscrnIsland', style_class: 'lokscrn-island', clip_to_allocation: true});
         this._u = height / 28;
         this._dot = new St.Widget({style_class: 'lokscrn-dot', width: 6 * this._u, height: 6 * this._u});
+        if (this._island.accent)
+            this._dot.style = `background-color: ${this._island.accent};`;
         this._pill.add_child(this._dot);
         this._islandDate = new St.Label({style_class: 'lokscrn-island-date', opacity: 0});
         this._pill.add_child(this._islandDate);
@@ -257,12 +259,25 @@ export class Scene {
         }];
     }
 
+    _dateTexts(now) {
+        const lang = this._island.language;     // Damla has a language of its own
+        if (lang) {
+            const text = parts => now.toLocaleDateString(lang, parts);
+            const day = {day: 'numeric', month: 'long'};
+            return {full: text({weekday: 'long', ...day}), day: text(day), weekday: text({weekday: 'long'})};
+        }
+        const format = Shell.util_translate_time_string('%A %B %-d');     // as on GNOME's lock screen
+        return {
+            full: formatDateWithCFormatString(now, format),
+            day: formatDateWithCFormatString(now, M.withoutWeekday(format)),
+            weekday: formatDateWithCFormatString(now, '%A'),
+        };
+    }
+
     _updateTime() {
         M.splitTime(this._wall.clock).forEach((text, i) => (this._parts[i].text = text));
-        const now = new Date(), format = Shell.util_translate_time_string('%A %B %-d');     // as on GNOME's lock screen
-        const day = formatDateWithCFormatString(now, M.withoutWeekday(format));
-        const weekday = formatDateWithCFormatString(now, '%A');
-        this._islandDate.text = formatDateWithCFormatString(now, format);
+        const {full, day, weekday} = this._dateTexts(new Date());
+        this._islandDate.text = full;
         if (this._dateLabel)
             this._dateLabel.text = this._date === 'beside' ? `${day}\n${weekday}` : this._islandDate.text;
         const natural = a => a.get_preferred_size().slice(2);
