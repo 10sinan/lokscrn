@@ -1,0 +1,28 @@
+// Test only: a media player on the private session bus. usage: player.js NAME DESKTOP-ENTRY COVER.png
+// Play/pause and next work and are reported like a real player does; the second track has a very long title.
+import Gio from 'gi://Gio'; import GLib from 'gi://GLib'; import GdkPixbuf from 'gi://GdkPixbuf';
+const [name, entry, cover] = ARGV, P = 'org.mpris.MediaPlayer2.Player';
+const px = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, false, 8, 96, 96); px.fill(0xe0663cff); px.savev(cover, 'png', [], []);
+const xml = `<node><interface name="org.mpris.MediaPlayer2"><method name="Raise"/><property name="Identity" type="s" access="read"/><property name="DesktopEntry" type="s" access="read"/><property name="CanRaise" type="b" access="read"/></interface>
+<interface name="${P}"><method name="PlayPause"/><method name="Next"/><method name="Previous"/><property name="PlaybackStatus" type="s" access="read"/><property name="Metadata" type="a{sv}" access="read"/>
+<property name="CanPlay" type="b" access="read"/><property name="CanGoNext" type="b" access="read"/><property name="CanGoPrevious" type="b" access="read"/></interface></node>`;
+const [root, player] = Gio.DBusNodeInfo.new_for_xml(xml).interfaces;
+const tracks = [['Harbour Lights', 'The Paper Boats'], ['A Remarkably Long Song Title That Goes On And On Until Nobody Remembers How It Began', 'An Equally Long Band Name, With Guests']];
+let track = 0, status = 'Playing';
+const v = (t, x) => new GLib.Variant(t, x);
+const props = {
+    Identity: () => v('s', name), DesktopEntry: () => v('s', entry), CanRaise: () => v('b', false),
+    PlaybackStatus: () => v('s', status), CanPlay: () => v('b', true), CanGoNext: () => v('b', true), CanGoPrevious: () => v('b', true),
+    Metadata: () => v('a{sv}', {'xesam:title': v('s', tracks[track][0]), 'xesam:artist': v('as', [tracks[track][1]]), 'mpris:artUrl': v('s', `file://${cover}`)}),
+};
+Gio.bus_own_name(Gio.BusType.SESSION, `org.mpris.MediaPlayer2.${name}`, 0, bus => {
+    const call = (_c, _s, _p, _i, method, _a, inv) => {
+        if (method === 'PlayPause') status = status === 'Playing' ? 'Paused' : 'Playing';
+        if (method === 'Next' || method === 'Previous') track = 1 - track;
+        inv.return_value(null);
+        bus.emit_signal(null, '/org/mpris/MediaPlayer2', 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
+            v('(sa{sv}as)', [P, {PlaybackStatus: props.PlaybackStatus(), Metadata: props.Metadata()}, []]));
+    };
+    for (const i of [root, player]) bus.register_object('/org/mpris/MediaPlayer2', i, call, (_c, _s, _p, _i, prop) => props[prop](), null);
+}, null, null);
+new GLib.MainLoop(null, false).run();

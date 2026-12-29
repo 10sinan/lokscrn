@@ -146,9 +146,17 @@ export class Scene {
             actor[prop] = value;
         };
         keep(d._clock, 'opacity', 0);
-        keep(d._notificationsBox, 'opacity', 0);
         if (this._cover)
             keep(d._backgroundGroup, 'visible', false);
+        // Really hidden, not see-through: its media buttons would still take clicks and the keyboard.
+        // GNOME shows it again through this method whenever there is news.
+        const box = d._notificationsBox;
+        box._updateVisibility = () => box.hide();
+        box.hide();
+        this._showNews = () => {
+            delete box._updateVisibility;
+            box._updateVisibility();
+        };
     }
 
     /**
@@ -491,6 +499,7 @@ export class Scene {
         if (!this._root)
             return;
         this._unhook?.();
+        this._showNews?.();
         for (const [actor, prop, value] of this._saved)
             actor[prop] = value;
         this._dialog._backgroundGroup.opacity = 255;
