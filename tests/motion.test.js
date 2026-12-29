@@ -11,8 +11,8 @@ test('easing curves start at 0, end at 1 and clamp outside', () => {
 });
 test('lock: starts as the plain desktop, ends exactly locked', () => {
     const a = M.lockFrame(0), z = M.lockFrame(M.LOCK_MS);
-    assert.deepEqual(a, {reveal: 0, clock: 0, shrink: 0, date: 0, pulse: 0});
-    assert.deepEqual(z, {reveal: 1, clock: 1, shrink: 1, date: 1, pulse: 0});
+    assert.deepEqual(a, {reveal: 0, clock: 0, shrink: 0, row: 0, date: 0, pulse: 0});
+    assert.deepEqual(z, {reveal: 1, clock: 1, shrink: 1, row: 1, date: 1, pulse: 0});
 });
 test('lock: the clock never runs ahead of the blur', () => {
     // travel is measured on a 16:9 screen, blur radius reaches the far corner
@@ -30,10 +30,10 @@ test('lock: a date next to the clock waits until the clock has nearly landed', (
     assert.ok(M.lockFrame(700, 'island').date > 0);
 });
 test('unlock: date leaves first, everything ends at 0', () => {
-    assert.deepEqual(M.unlockFrame(0), {reveal: 1, clock: 1, shrink: 1, date: 1});
+    assert.deepEqual(M.unlockFrame(0), {reveal: 1, clock: 1, shrink: 1, row: 1, date: 1});
     const m = M.unlockFrame(0.46);
     assert.equal(m.date, 0); assert.ok(m.clock > 0.5);
-    assert.deepEqual(M.unlockFrame(1), {reveal: 0, clock: 0, shrink: 0, date: 0});
+    assert.deepEqual(M.unlockFrame(1), {reveal: 0, clock: 0, shrink: 0, row: 0, date: 0});
 });
 const base = {size: 200, widths: [240, 60, 240], center: {x: 960, y: 540}, start: {x: 960, y: 16, scale: 0.07}, stack: 0, progress: 1, beside: 0, besideWidth: 0};
 test('clock layout: row is centred and in order', () => {
@@ -55,11 +55,11 @@ test('clock layout: clock and a date beside it are centred together', () => {
     near((left + right + gap + 300) / 2, 960);
 });
 test('island: empty, with date and with password have the expected widths', () => {
-    const b = {source: {x: 900, y: 2, width: 120, height: 28}, height: 28, dateWidth: 130, prompt: {width: 360, height: 90}};
-    const at = o => M.islandRect({...b, shrink: 1, date: 0, open: 0, pulse: 0, ...o});
+    const b = {source: {x: 900, y: 2, width: 120, height: 28}, height: 28, rowWidth: 144, prompt: {width: 360, height: 90}};
+    const at = o => M.islandRect({...b, shrink: 1, row: 0, open: 0, pulse: 0, ...o});
     assert.deepEqual(at({shrink: 0}), {x: 900, y: 2, width: 120, height: 28});
-    assert.equal(at({}).width, 40); assert.equal(at({date: 1}).width, 40 + 130 + 8);
-    const open = at({date: 1, open: 1}); assert.equal(open.width, 360); assert.equal(open.height, 90);
+    assert.equal(at({}).width, 40); assert.equal(at({row: 1}).width, 40 + 130 + 8);
+    const open = at({row: 1, open: 1}); assert.equal(open.width, 360); assert.equal(open.height, 90);
     near(open.x + open.width / 2, 960);
 });
 test('time text is split into hours and minutes', () => {
@@ -70,7 +70,7 @@ test('time text is split into hours and minutes', () => {
     assert.deepEqual(M.splitTime(' noon '), ['noon', '', '']);          // never an empty clock
 });
 test('the open island stays on the monitor', () => {
-    const b = {height: 28, shrink: 1, date: 0, dateWidth: 130, open: 1, pulse: 0, prompt: {width: 360, height: 90}};
+    const b = {height: 28, shrink: 1, row: 0, rowWidth: 144, open: 1, pulse: 0, prompt: {width: 360, height: 90}};
     const bounds = {x: 1000, y: 0, width: 1920, height: 1080};
     const at = source => M.islandRect({...b, source: {width: 100, height: 28, ...source}, bounds});
     assert.deepEqual(at({x: 1900, y: 1050}), {x: 1770, y: 990, width: 360, height: 90});   // panel at the bottom

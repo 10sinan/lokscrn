@@ -23,5 +23,14 @@
     <key name="follow-damla" type="b">
       <default>true</default><summary>Use the colours and the language of Damla, if it is there</summary>
     </key>
+    <key name="show-notifications" type="b">
+      <default>true</default><summary>Icons of the apps with notifications, and their number</summary>
+    </key>
+    <key name="show-music" type="b">
+      <default>true</default><summary>The playing song, with a pause button</summary>
+    </key>
+    <key name="show-battery" type="b">
+      <default>true</default><summary>Battery when the charger is plugged in or out, and when it is low</summary>
+    </key>
   </schema>
 </schemalist>

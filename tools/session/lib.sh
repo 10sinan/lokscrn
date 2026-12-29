@@ -28,7 +28,15 @@ playing(){ gdbus call --session --timeout 5 -d "org.mpris.MediaPlayer2.$1" -o /o
 check(){ [ "$2" = "$3" ] && echo "ok - $1" || echo "NOT OK - $1: wanted '$3', got '$2'"; }
 
 # a virtual mouse: click X Y. It moves first: a pointer that has been still is not over anything yet
-mouse(){ js 'const {Clutter,GLib}=imports.gi; globalThis.MS=global.stage.context.get_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE); globalThis.click=(x,y)=>{const now=()=>GLib.get_monotonic_time(),at=(ms,f)=>GLib.timeout_add(0,ms,()=>{f();return false});[[0,-40],[150,-10],[300,0]].forEach(([ms,d])=>at(ms,()=>MS.notify_absolute_motion(now(),x+d,y)));at(500,()=>MS.notify_button(now(),Clutter.BUTTON_PRIMARY,Clutter.ButtonState.PRESSED));at(580,()=>MS.notify_button(now(),Clutter.BUTTON_PRIMARY,Clutter.ButtonState.RELEASED))}; 1'; }
+mouse(){ js 'const {Clutter,GLib}=imports.gi; globalThis.GLib=GLib; globalThis.MS=global.stage.context.get_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE); globalThis.click=(x,y)=>{const now=()=>GLib.get_monotonic_time(),at=(ms,f)=>GLib.timeout_add(0,ms,()=>{f();return false});[[0,-40],[150,-10],[300,0]].forEach(([ms,d])=>at(ms,()=>MS.notify_absolute_motion(now(),x+d,y)));at(500,()=>MS.notify_button(now(),Clutter.BUTTON_PRIMARY,Clutter.ButtonState.PRESSED));at(580,()=>MS.notify_button(now(),Clutter.BUTTON_PRIMARY,Clutter.ButtonState.RELEASED))}; 1'; }
 click(){ js "click($1,$2);1"; sleep "${3:-1.2}"; }
 # where X,Y of the centre of an actor found by a JS expression
 where(){ ev "(()=>{const a=$1;if(!a)return 'none';const e=a.get_transformed_extents();return [Math.round(e.origin.x+e.size.width/2),Math.round(e.origin.y+e.size.height/2)].join(' ')})()" | grep -oE '[0-9]+ [0-9]+' || echo "5 500"; }
+
+# the laptop battery: battery STATE PERCENT (1 charging, 2 running down, 4 full)
+battery(){ gdbus call --system --timeout 5 -d org.freedesktop.UPower -o /org/freedesktop/UPower/devices/DisplayDevice -m test.Battery.Set "$1" "$2" >/dev/null; }
+# our scene and the content of its island; slot NAME is a JS expression: is it on screen?
+SCENE='Main.extensionManager.lookup("lokscrn@10sinan.github.io").stateObj._hooks._scene'
+slot(){ echo "($SCENE._row._slots.$1.visible&&$SCENE._row._slots.$1.opacity===255)"; }
+set_lokscrn(){ gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/lokscrn@10sinan.github.io/schemas" set org.gnome.shell.extensions.lokscrn "$@"; sleep .2; }
+calm(){ lock "${1:-2}"; keys '~' .8; }     # locked, with the password field closed again

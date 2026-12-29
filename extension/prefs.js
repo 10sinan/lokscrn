@@ -19,13 +19,23 @@ export default class LokscrnPreferences extends ExtensionPreferences {
         clock.add(this._choice(settings, 'date-position', _('Date'),
             [['island', _('In the island')], ['below', _('Below the clock')], ['beside', _('Next to the clock')]]));
 
+        const island = new Adw.PreferencesGroup({title: _('Island')});
+        page.add(island);
+        island.add(this._switch(settings, 'show-notifications', _('Notifications'),
+            _('App icons and a number, never the text. Leaves out apps that GNOME keeps off the lock screen.')));
+        island.add(this._switch(settings, 'show-music', _('Music'), _('The playing song, with a pause button')));
+        island.add(this._switch(settings, 'show-battery', _('Battery'),
+            _('When the charger is plugged in or out, and when the battery is low')));
+
         const look = new Adw.PreferencesGroup({
-            title: _('Blur and motion'),
+            title: _('Look and motion'),
             description: _('Changes show the next time the screen is locked.'),
         });
         page.add(look);
         look.add(this._slider(settings, 'blur-strength', _('Blur strength'), 50, 100));
         look.add(this._slider(settings, 'animation-speed', _('Animation speed (%)'), 50, 200));
+        look.add(this._switch(settings, 'follow-damla', _('Match Damla'),
+            _('Use the colours and the language of the Damla extension, if it is on')));
     }
 
     _choice(settings, key, title, options) {
@@ -34,6 +44,12 @@ export default class LokscrnPreferences extends ExtensionPreferences {
         sync();
         settings.connect(`changed::${key}`, sync);
         row.connect('notify::selected', () => settings.set_string(key, options[row.selected][0]));
+        return row;
+    }
+
+    _switch(settings, key, title, subtitle) {
+        const row = new Adw.SwitchRow({title, subtitle});
+        settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
         return row;
     }
 

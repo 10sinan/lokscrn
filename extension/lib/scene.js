@@ -13,6 +13,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import * as M from './motion.js';
 import {RevealEffect} from './reveal.js';
+import {IslandRow} from './row.js';
+import {Status} from './status.js';
 
 const BRIGHTNESS = 0.56;
 const GUARD_MS = 400;       // an animation the compositor stopped drawing is finished this late at most
@@ -31,12 +33,13 @@ export class Scene {
     constructor({island, picture, settings}) {
         this._island = island;
         this._picture = picture;        // null: GNOME's blurred wallpaper is used instead
+        this._settings = settings;
         this._date = settings.get_string('date-position');
         this._stack = settings.get_string('clock-layout') === 'stack' ? 1 : 0;
         this._size = M.clockSize(settings.get_string('clock-size'), Main.layoutManager.primaryMonitor, this._date === 'beside');
         this._blur = settings.get_int('blur-strength');
         this._speed = settings.get_int('animation-speed') / 100;
-        this._state = {reveal: 0, clock: 0, shrink: 0, date: 0, pulse: 0};
+        this._state = {reveal: 0, clock: 0, shrink: 0, row: 0, date: 0, pulse: 0};
         this._open = 0;                 // password field, 0..1
         this._saved = [];
     }
@@ -71,7 +74,30 @@ export class Scene {
         });
         this._updateTime();
         this._takePrompt();
+        this._watchStatus();
         this._render();
+    }
+
+    /** Extras: without them the lock screen works just the same. */
+    _watchStatus() {
+        let status = null;
+        const show = () => {
+            if (this._root && status)
+                this._row.update(status, this._state.row === 0);
+        };
+        try {
+            // GNOME empties its box while the dialog goes away, when half of our actors are gone already
+            this._dialog.connect('destroy', () => this._dropStatus());
+            status = this._status = new Status({box: this._dialog._notificationsBox, settings: this._settings, onChange: show});
+            show();
+        } catch (e) {
+            logError(e, '[lokscrn] no status in the island');
+        }
+    }
+
+    _dropStatus() {
+        this._status?.destroy();
+        this._status = null;
     }
 
     _buildBackdrop(stage) {
@@ -106,14 +132,10 @@ export class Scene {
             this._root.add_child(label);
             return label;
         });
-        this._dateLabel = null;
-        if (this._date !== 'island') {
-            const share = this._date === 'below' ? 0.256 : 0.288;
-            this._dateLabel = new St.Label({
-                style_class: 'lokscrn-date', style: `font-size: ${px * share}px;`, opacity: 0,
-            });
-            this._root.add_child(this._dateLabel);
-        }
+        // also for a date in the island: it moves here when music takes its place
+        const share = this._date === 'beside' ? 0.288 : 0.256;
+        this._dateLabel = new St.Label({style_class: 'lokscrn-date', style: `font-size: ${px * share}px;`, opacity: 0});
+        this._root.add_child(this._dateLabel);
     }
 
     _buildIsland() {
@@ -125,8 +147,11 @@ export class Scene {
         if (this._island.accent)
             this._dot.style = `background-color: ${this._island.accent};`;
         this._pill.add_child(this._dot);
-        this._islandDate = new St.Label({style_class: 'lokscrn-island-date', opacity: 0});
-        this._pill.add_child(this._islandDate);
+        this._row = new IslandRow({
+            u: this._u, scale: this._scale, room: Math.min(300 * this._u, Main.layoutManager.primaryMonitor.width * 0.4),
+            language: this._island.language, dateInIsland: this._date === 'island', onFrame: () => this._render(),
+        });
+        this._pill.add_child(this._row.actor);
         this._root.add_child(this._pill);
         if (this._picture?.face) {
             const b = this._picture.faceBox;
@@ -153,7 +178,10 @@ export class Scene {
         // Really hidden, not see-through: its media buttons would still take clicks and the keyboard.
         // GNOME shows it again through this method whenever there is news.
         const box = d._notificationsBox;
-        box._updateVisibility = () => box.hide();
+        box._updateVisibility = () => {
+            box.hide();
+            this._status?.refresh();
+        };
         box.hide();
         this._showNews = () => {
             delete box._updateVisibility;
@@ -277,19 +305,17 @@ export class Scene {
     _updateTime() {
         M.splitTime(this._wall.clock).forEach((text, i) => (this._parts[i].text = text));
         const {full, day, weekday} = this._dateTexts(new Date());
-        this._islandDate.text = full;
-        if (this._dateLabel)
-            this._dateLabel.text = this._date === 'beside' ? `${day}\n${weekday}` : this._islandDate.text;
+        this._row.setDate(full);
+        this._dateLabel.text = this._date === 'beside' ? `${day}\n${weekday}` : full;
         const natural = a => a.get_preferred_size().slice(2);
         this._sizes = this._parts.map(natural);
-        this._islandDateSize = natural(this._islandDate);
-        this._dateSize = this._dateLabel ? natural(this._dateLabel) : [0, 0];
+        this._dateSize = natural(this._dateLabel);
     }
 
     _render() {
         if (!this._root)
             return;
-        const {reveal, clock, shrink, date, pulse} = this._state;
+        const {reveal, clock, shrink, row, date, pulse} = this._state;
         const m = Main.layoutManager.primaryMonitor;
 
         if (this._cover) {
@@ -310,12 +336,11 @@ export class Scene {
         }
 
         // island
-        const inIsland = this._date === 'island' ? date : 0;
         const u = this._u, pad = 12 * u, box = this._dialog._promptBox, open = this._open;
         const [, , promptWidth, promptHeight] = box.get_preferred_size();
         const rect = M.islandRect({
             source: this._island.rect, height: this._island.height, shrink, pulse,
-            date: inIsland, dateWidth: this._islandDateSize[0], open, prompt: {width: promptWidth + 2 * pad, height: promptHeight + 2 * pad}, bounds: m,
+            row, rowWidth: this._row.width, open, prompt: {width: promptWidth + 2 * pad, height: promptHeight + 2 * pad}, bounds: m,
         });
         box.set_position(Math.round((rect.width - promptWidth) / 2), Math.round(pad));
         box.opacity = 255 * Math.min(1, Math.max(0, open * 2 - 1));
@@ -324,13 +349,12 @@ export class Scene {
         const radius = Math.round(Math.min(26 * this._u, rect.height / 2) / this._scale);
         if (radius !== this._radius)
             this._pill.style = `${this._colors} border-radius: ${this._radius = radius}px;`;
-        const closed = Math.max(0, 1 - open * 2.5), wide = 6 * u + inIsland * (this._islandDateSize[0] + 8 * u);
-        const x0 = (rect.width - wide) / 2;
-        this._dot.set_position(x0, (rect.height - 6 * u) / 2);
-        this._dot.opacity = 255 * closed * (this._face ? Math.min(1, shrink * 2) : 1);
-        this._islandDate.set_position(Math.round(x0 + 14 * u),
-            Math.round((rect.height - this._islandDateSize[1]) / 2 + (1 - inIsland) * 16 * u));
-        this._islandDate.opacity = 255 * closed * Math.min(1, Math.max(0, inIsland * 1.5 - 0.5));
+        const closed = Math.max(0, 1 - open * 2.5), rowX = (rect.width - this._row.width) / 2;
+        const dot = this._row.place(Math.round(rect.height), row > 0 ? closed : 0);
+        this._row.actor.set_position(Math.round(rowX), Math.round((1 - row) * 16 * u));
+        this._row.actor.opacity = 255 * closed * Math.min(1, Math.max(0, row * 1.5 - 0.5));
+        this._dot.set_position(M.mix((rect.width - 6 * u) / 2, rowX + dot.x, row), (rect.height - 6 * u) / 2);
+        this._dot.opacity = 255 * closed * M.mix(1, dot.opacity, Math.min(1, row)) * (this._face ? Math.min(1, shrink * 2) : 1);
         if (this._face)
             this._face.opacity = 255 * Math.max(0, 1 - shrink * 4);
         if (this._still)            // the real clock, until ours takes off
@@ -356,14 +380,12 @@ export class Scene {
             label.set_scale(p.scale, p.scale);
             label.opacity = 255 * p.opacity;
         });
-        if (this._dateLabel) {
-            const [w, h] = this._dateSize, away = 1 - date;
-            if (this._date === 'below')
-                this._dateLabel.set_position(Math.round(layout.centerX - w / 2), Math.round(layout.below - away * size * 0.3 - h / 2));
-            else
-                this._dateLabel.set_position(Math.round(layout.right + layout.gap - away * size * 0.5), Math.round(m.y + m.height / 2 - h / 2));
-            this._dateLabel.opacity = 255 * Math.min(1, Math.max(0, date * 1.4 - 0.4));
-        }
+        const [w, h] = this._dateSize, there = date * (this._date === 'island' ? this._row.below : 1), away = 1 - there;
+        if (this._date === 'beside')
+            this._dateLabel.set_position(Math.round(layout.right + layout.gap - away * size * 0.5), Math.round(m.y + m.height / 2 - h / 2));
+        else
+            this._dateLabel.set_position(Math.round(layout.centerX - w / 2), Math.round(layout.below - away * size * 0.3 - h / 2));
+        this._dateLabel.opacity = Math.round(255 * Math.min(1, Math.max(0, there * 1.4 - 0.4)));
     }
 
     // ---- motion ----
@@ -485,7 +507,7 @@ export class Scene {
             const from = {...this._state}, open = this._open;
             this._run(M.UNLOCK_MS, p => {
                 const f = M.unlockFrame(p);
-                for (const key of ['reveal', 'clock', 'shrink', 'date'])
+                for (const key of ['reveal', 'clock', 'shrink', 'row', 'date'])
                     this._state[key] = from[key] * f[key];
                 this._state.pulse = 0;
                 this._open = open * f.date;
@@ -499,6 +521,8 @@ export class Scene {
 
     _forget() {
         this._stop();
+        this._dropStatus();
+        this._row?.destroy();
         if (this._laterId)
             global.compositor.get_laters().remove(this._laterId);
         this._laterId = 0;
