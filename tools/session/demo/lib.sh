@@ -23,6 +23,7 @@ SVG
 
 # our own windows instead of the one of the tests, side by side; no notice about the tests' unsafe mode
 windows(){
+    gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/damla@10sinan.github.io/schemas" set org.gnome.shell.extensions.damla language en 2>/dev/null; sleep 1
     js 'Main.messageTray.getSources().forEach(s=>s.destroy());1'
     kill $WN 2>/dev/null; gjs -m "$T/demo/windows.js" >/dev/null 2>&1 & WN=$!; sleep 1.5
     js 'global.get_window_actors().map(a=>a.meta_window).forEach(w=>w.title==="Chat"?w.move_frame(true,1130,420):w.move_frame(true,250,200));1'; sleep .4

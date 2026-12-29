@@ -20,6 +20,16 @@
 </tr>
 </table>
 
+## What it tells you
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/img/news.png" alt="The island shows a mail icon, a chat icon, the number 3 and the date"><br><b>Notifications</b><br><sub>Which apps and how many, never the text.</sub></td>
+<td width="33%" align="center"><img src="docs/img/music.png" alt="The island shows a cover, Harbour Lights by The Paper Boats and a pause button"><br><b>Music</b><br><sub>Pause it without unlocking.</sub></td>
+<td width="33%" align="center"><img src="docs/img/charger.png" alt="The island shows a charging battery and 64%"><br><b>Battery</b><br><sub>When you plug it in, and when it runs low.</sub></td>
+</tr>
+</table>
+
 ## Make it yours
 
 <table>
@@ -33,13 +43,15 @@
 </tr>
 </table>
 
-Clock size and layout, where the date goes, blur strength, animation speed.
+Clock size and layout, where the date goes, what the island shows, blur strength, animation speed.
 
 ## No Damla? No problem
 
 <img src="docs/img/panel.gif" width="640" alt="The same animation starting from the ordinary GNOME panel clock">
 
 With [Damla](https://github.com/10sinan/damla) it all starts from the centre island, as at the top.<br>Without it, from the plain panel clock, as here.
+
+Together they look like one: the lock screen keeps Damla's colours and speaks its language.
 
 </div>
 
@@ -60,7 +72,8 @@ Press <kbd>Super</kbd>+<kbd>L</kbd>. The settings are in the Extensions app.
 <details>
 <summary><b>Good to know</b></summary>
 
-- **Hidden while locked:** notifications, media controls and the top bar, with its keyboard layout, accessibility and quick settings menus. Switching the layout with the keyboard still works.
+- **Notifications** show as app icons and a number, never with their text. Apps that you keep off the lock screen in GNOME's settings do not show, and neither does their music.
+- **Hidden while locked:** the top bar, with its keyboard layout, accessibility and quick settings menus. Switching the layout with the keyboard still works.
 - **Behind the clock is your blurred desktop.** Text of normal size cannot be read, but the position and colours of windows can be made out.
 - **GNOME's own lock screen shows instead** if Lokscrn cannot draw its screen or the monitors change while locked, including its notifications if you allow them there. The session stays locked.
 - **If the computer goes to sleep within a second or two of unlocking,** the desktop may be visible for a moment on waking. The session is locked all the same.
@@ -73,8 +86,8 @@ Press <kbd>Super</kbd>+<kbd>L</kbd>. The settings are in the Extensions app.
 <summary><b>Development</b></summary>
 
 - `extension/` the extension, `po/` translations
-- `npm test` motion and layout calculations
-- `npm run test:session` locks and unlocks throwaway GNOME sessions with a fake login service. Set `PACK=dist/….zip` to test the built package.
+- `npm test` motion, layout and what the island shows
+- `npm run test:session` locks and unlocks throwaway GNOME sessions with a fake login service. Set `PACK=dist/….zip` to test the built package, `DAMLA=…` to test with another copy of Damla.
 - `npm run pack` builds the package into `dist/` and checks it
 - `tools/session/demo.sh` films the pictures on this page again, in throwaway sessions
 
