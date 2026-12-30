@@ -215,7 +215,7 @@ export class Scene {
         if (!this._cardMayOpen)     // also on the pause button, which must not move away from under the pointer
             this._waitCard(0);
         else if (!this._cardId)
-            this._waitCard(DWELL_MS, () => this._cardMayOpen && this._card.open());
+            this._waitCard(DWELL_MS, () => this._cardMayOpen && this._card.open(this._pill.width));
     }
 
     _pointerCrossed() {
@@ -424,6 +424,7 @@ export class Scene {
         this._dot.opacity = 255 * plain * M.mix(1, dot.opacity, Math.min(1, row)) * (this._face ? Math.min(1, shrink * 2) : 1);
         const cardX = Math.round((rect.width - this._card.size.width) / 2), cover = this._row.coverPlace;
         this._card.actor.set_position(cardX, 0);
+        this._row.coverShown = !card;
         this._card.place(closed, cover && {...cover, x: rowX + cover.x - cardX});
         if (this._face)
             this._face.opacity = 255 * Math.max(0, 1 - shrink * 4);

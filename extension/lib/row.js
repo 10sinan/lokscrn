@@ -168,6 +168,11 @@ export class IslandRow {
         return this._on.music >= 1 ? {x: slot.x + this._cover.x, y: (slot.height - side) / 2, side} : null;
     }
 
+    /** Off while the card draws the cover on its way. */
+    set coverShown(shown) {
+        this._cover.opacity = shown ? 255 : 0;
+    }
+
     get width() {
         return rowLayout(this._on, this._widths, 12 * this._u).width;
     }

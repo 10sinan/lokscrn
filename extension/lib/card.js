@@ -19,20 +19,21 @@ const WIDTH = 320, HEIGHT = 124, PAD = 14, COVER = 48, TIME = 48;
 const LINE = {y: 78, height: 3}, BUTTONS = {y: 90, width: 38, height: 26, step: 46};
 
 export class MusicCard {
-    /** `room` is the widest it may be, in pixels. The size never depends on the song: the buttons stay under the pointer. */
+    /** `room` is the widest it may be, in pixels. */
     constructor({u, scale, room, accent, onFrame}) {
         this._u = u;
         this._onFrame = onFrame;
-        this.size = {width: Math.round(Math.min(WIDTH * u, room)), height: Math.round(HEIGHT * u)};
+        this._room = room;
+        this.size = {width: 0, height: Math.round(HEIGHT * u)};
         this.progress = 0;          // 0 closed, 1 open
         this._wanted = false;       // open, or on its way there
         this._music = this._position = null;
 
-        this.actor = new Clutter.Actor({name: 'lokscrnCard', reactive: true, visible: false, ...this.size});
+        this.actor = new Clutter.Actor({name: 'lokscrnCard', reactive: true, visible: false});
         // a click that misses a button must not open the password field
         this.actor.add_action(new Clutter.ClickGesture());
 
-        this._texts = new Clutter.Actor({...this.size});
+        this._texts = new Clutter.Actor();
         this.actor.add_child(this._texts);
         this._title = this._label('lokscrn-island-text');
         this._artists = this._label('lokscrn-card-small');
@@ -45,24 +46,37 @@ export class MusicCard {
         this._texts.add_child(this._line);
         this._texts.add_child(this._fill);
 
-        const button = (name, icon, place, onClick) => {
+        const button = (name, icon, onClick) => {
             const made = mediaButton({
                 name, width: BUTTONS.width * u, onClick,
                 icon: islandIcon({u, scale, size: 17}),
             });
             made.child.icon_name = icon;
             made.height = Math.round(BUTTONS.height * u);
-            made.set_position(Math.round(this.size.width / 2 + (place * BUTTONS.step - BUTTONS.width / 2) * u), Math.round(BUTTONS.y * u));
             this._texts.add_child(made);
             return made;
         };
-        this._previous = button('lokscrnPrevious', 'media-skip-backward-symbolic', -1, () => this._music?.previous());
-        this._toggle = button('lokscrnToggle', playIcon(true), 0, () => this._music?.toggle());
-        this._next = button('lokscrnNext', 'media-skip-forward-symbolic', 1, () => this._music?.next());
+        this._previous = button('lokscrnPrevious', 'media-skip-backward-symbolic', () => this._music?.previous());
+        this._toggle = button('lokscrnToggle', playIcon(true), () => this._music?.toggle());
+        this._next = button('lokscrnNext', 'media-skip-forward-symbolic', () => this._music?.next());
 
         this._cover = islandIcon({u, scale, size: COVER, fallback: 'audio-x-generic-symbolic'});
         this._cover.add_effect(new RoundedEffect(this._cover.width));
         this.actor.add_child(this._cover);
+        this._resize(0);
+    }
+
+    /**
+     * At least as wide as the closed island, or it would shrink away from a pointer near its end.
+     * Fixed while it is open, whatever the song: the buttons stay under the pointer.
+     */
+    _resize(closedWidth) {
+        const u = this._u;
+        this.size.width = Math.round(Math.min(this._room, Math.max(WIDTH * u, closedWidth)));
+        this.actor.set(this.size);
+        this._texts.set(this.size);
+        [this._previous, this._toggle, this._next].forEach((button, i) => button.set_position(
+            Math.round(this.size.width / 2 + ((i - 1) * BUTTONS.step - BUTTONS.width / 2) * u), Math.round(BUTTONS.y * u)));
     }
 
     _label(styleClass) {
@@ -108,9 +122,12 @@ export class MusicCard {
         }
     }
 
-    open() {
+    /** `closedWidth` is that of the island right now. */
+    open(closedWidth) {
         if (this._wanted || !this._music)
             return;
+        if (this.progress === 0)
+            this._resize(closedWidth);
         this._wanted = true;
         this._position = null;
         this._layout();
