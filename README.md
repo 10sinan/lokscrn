@@ -77,7 +77,7 @@ Press <kbd>Super</kbd>+<kbd>L</kbd>. The settings are in the Extensions app.
 - **Behind the clock is your blurred desktop.** Text of normal size cannot be read, but the position and colours of windows can be made out.
 - **GNOME's own lock screen shows instead** if Lokscrn cannot draw its screen or the monitors change while locked, including its notifications if you allow them there. The session stays locked.
 - **If the computer goes to sleep within a second or two of unlocking,** the desktop may be visible for a moment on waking. The session is locked all the same.
-- **After locking by hand,** the screen goes dark once nothing has been touched for 10 seconds.
+- **After locking by hand,** the screen goes dark once nothing has been touched for 10 seconds. With *Stay on while charging* in the settings (off by default) it stays lit as long as the charger is plugged in.
 - **To update,** install the new zip the same way, then log out and back in. **To remove:** `gnome-extensions uninstall lokscrn@10sinan.github.io`
 
 </details>

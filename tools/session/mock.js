@@ -40,8 +40,10 @@ const power = {IsPresent: true, State: 2, Percentage: 64}, V2 = (t, v) => new GL
 const battery = Gio.DBusExportedObject.wrapJSObject('<node><interface name="org.freedesktop.UPower.Device"><property name="IsPresent" type="b" access="read"/><property name="State" type="u" access="read"/><property name="Percentage" type="d" access="read"/></interface></node>',
     power), DD = '/org/freedesktop/UPower/devices/DisplayDevice';
 battery.export(bus, DD);
+const manager = Gio.DBusExportedObject.wrapJSObject('<node><interface name="org.freedesktop.UPower"><property name="OnBattery" type="b" access="read"/></interface></node>', {get OnBattery() { return power.State === 2; }});
+manager.export(bus, '/org/freedesktop/UPower');
 const setter = Gio.DBusExportedObject.wrapJSObject('<node><interface name="test.Battery"><method name="Set"><arg type="u" direction="in"/><arg type="d" direction="in"/></method></interface></node>', {
-    Set(state, percent) { Object.assign(power, {State: state, Percentage: percent}); battery.emit_property_changed('State', V2('u', state)); battery.emit_property_changed('Percentage', V2('d', percent)); battery.flush(); }});
+    Set(state, percent) { Object.assign(power, {State: state, Percentage: percent}); battery.emit_property_changed('State', V2('u', state)); battery.emit_property_changed('Percentage', V2('d', percent)); battery.flush(); manager.emit_property_changed('OnBattery', V2('b', state === 2)); manager.flush(); }});
 setter.export(bus, DD);
 for (const n of ['org.gnome.DisplayManager', 'org.freedesktop.login1', 'org.freedesktop.UPower']) Gio.bus_own_name_on_connection(bus, n, 0, null, null);
 log('up'); new GLib.MainLoop(null, false).run();

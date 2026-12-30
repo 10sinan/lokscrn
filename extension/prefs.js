@@ -27,6 +27,11 @@ export default class LokscrnPreferences extends ExtensionPreferences {
         island.add(this._switch(settings, 'show-battery', _('Battery'),
             _('When the charger is plugged in or out, and when the battery is low')));
 
+        const screen = new Adw.PreferencesGroup({title: _('Screen')});
+        page.add(screen);
+        screen.add(this._switch(settings, 'stay-on-charging', _('Stay on while charging'),
+            _('The locked screen does not go dark while the charger is plugged in')));
+
         const look = new Adw.PreferencesGroup({
             title: _('Look and motion'),
             description: _('Changes show the next time the screen is locked.'),

@@ -77,3 +77,12 @@ msgstr "Açıksa Damla eklentisinin renklerini ve dilini kullanır"
 
 msgid "Island"
 msgstr "Island"
+
+msgid "Screen"
+msgstr "Ekran"
+
+msgid "Stay on while charging"
+msgstr "Şarjdayken açık kalsın"
+
+msgid "The locked screen does not go dark while the charger is plugged in"
+msgstr "Şarj kablosu takılıyken kilit ekranı kararmaz"
