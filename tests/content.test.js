@@ -40,3 +40,14 @@ test('row: width follows what is there, without jumps', () => {
     assert.equal(C.rowLayout({...none, date: 0.5, music: 0.5}, w, 10).width, 170);
     assert.equal(C.fade(0.5), 0); assert.equal(C.fade(1), 1);
 });
+test('times of a song: minutes, hours, nothing odd', () => {
+    assert.equal(C.formatTime(0), '0:00'); assert.equal(C.formatTime(72.9e6), '1:12'); assert.equal(C.formatTime(225e6), '3:45');
+    assert.equal(C.formatTime(3723e6), '1:02:03');
+});
+test('progress: only when both numbers make sense', () => {
+    assert.deepEqual(C.progress(72e6, 288e6), {share: 0.25, elapsed: '1:12', total: '4:48'});
+    assert.equal(C.progress(400e6, 200e6).share, 1); assert.equal(C.progress(-5, 200e6).share, 0);
+    for (const length of [0, -1, NaN, Infinity, undefined, null, 'x']) assert.equal(C.progress(5, length), null);
+    for (const position of [NaN, Infinity, undefined, null]) assert.equal(C.progress(position, 200e6), null);
+    assert.equal(C.progress(1, 9223372036854775807), null);         // "endless", as some radio streams put it
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Point at the playing song and the island opens into a small card:** cover, title and artist, how far the song is, and buttons for the previous and the next song. It closes when the pointer leaves, a key is pressed or the screen goes dark.
+- A click on the open card does not open the password field. A click anywhere else and every key still do.
+
 ## 0.2.0
 
 - **The island tells you more while the screen is locked:** the apps with new notifications and how many there are, the playing song with a pause button, the battery when the charger is plugged in or out and when it runs low. Each can be switched off.

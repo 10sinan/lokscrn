@@ -92,3 +92,15 @@ test('unlocking waits until frames come regularly', () => {
     assert.equal(feed([300, 20, 250, ...Array(5).fill(20)]).at(-1), true);
     assert.equal(feed(Array(14).fill(7)).at(-1), false); assert.equal(feed(Array(15).fill(7)).at(-1), true);   // 144 Hz
 });
+test('the music card: from the row to the card to the password field, on the monitor', () => {
+    const b = {source: {x: 900, y: 2, width: 120, height: 28}, height: 28, shrink: 1, row: 1, rowWidth: 144, pulse: 0,
+        prompt: {width: 360, height: 90}, cardSize: {width: 320, height: 124}};
+    const at = o => M.islandRect({...b, open: 0, card: 0, ...o});
+    const {card, cardSize, ...plain} = {...b, card: 0, open: 0};
+    assert.deepEqual(at({}), M.islandRect(plain));                  // without a card nothing changes
+    assert.deepEqual(at({card: 1}), {x: 800, y: 2, width: 320, height: 124});
+    assert.equal(at({card: 0.5}).height, 76);
+    assert.deepEqual(at({card: 1, open: 1}), at({open: 1}));        // the password field wins
+    const bounds = {x: 0, y: 0, width: 1000, height: 1080};
+    assert.equal(at({card: 1, bounds}).x, 680);
+});

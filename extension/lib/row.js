@@ -1,14 +1,13 @@
 // The content of the closed island: badges on the left (notifications, low battery), then the
 // date, the playing song or the charger. Content changes have a timeline of their own: the scene's
 // must run to its end undisturbed, since GNOME waits for it.
-import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {fade, rowLayout, slots} from './content.js';
 import {easeOut, mix} from './motion.js';
+import {coverIcon, islandIcon, mediaButton, playIcon} from './parts.js';
 import {RoundedEffect} from './rounded.js';
 
 const CHANGE_MS = 320;
@@ -51,12 +50,7 @@ export class IslandRow {
     }
 
     _icon(parent, fallback = null, size = 15) {
-        const iconSize = Math.round(size * this._u / this._scale), side = iconSize * this._scale;
-        const icon = new St.Icon({
-            icon_size: iconSize, style_class: 'lokscrn-island-icon',
-            width: side, height: side,      // it has no size of its own before it has been on screen
-            y_align: Clutter.ActorAlign.CENTER, y_expand: true, fallback_icon_name: fallback,
-        });
+        const icon = islandIcon({u: this._u, scale: this._scale, size, fallback});
         parent?.add_child(icon);
         return icon;
     }
@@ -67,17 +61,10 @@ export class IslandRow {
         this._cover.add_effect(new RoundedEffect(this._cover.icon_size * this._scale));
         this._song = this._label(box);
         this._song.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        // A gesture rather than St.Button: that would let the click through to GNOME's dialog,
-        // which opens the password field. No keyboard focus: keys belong to the password.
-        this._button = new St.Bin({
-            name: 'lokscrnPause', style_class: 'lokscrn-pause', reactive: true, track_hover: true,
-            accessible_role: Atk.Role.PUSH_BUTTON, y_expand: true, width: Math.round(26 * this._u),
-        });
         this._buttonIcon = this._icon(null);
-        this._button.child = this._buttonIcon;
-        const click = new Clutter.ClickGesture();
-        click.connect('recognize', () => this._toggle?.());
-        this._button.add_action(click);
+        this._button = mediaButton({
+            name: 'lokscrnPause', icon: this._buttonIcon, width: 26 * this._u, onClick: () => this._toggle?.(),
+        });
         box.add_child(this._button);
     }
 
@@ -103,10 +90,9 @@ export class IslandRow {
             this._song.text = music.text;
             if (music.cover !== this._coverUrl) {
                 this._coverUrl = music.cover;
-                this._cover.gicon = music.cover ? new Gio.FileIcon({file: Gio.File.new_for_uri(music.cover)})
-                    : new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
+                this._cover.gicon = coverIcon(music.cover);
             }
-            this._buttonIcon.icon_name = music.playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+            this._buttonIcon.icon_name = playIcon(music.playing);
         }
         this._toggle = music?.toggle ?? null;
         this._target = slots({news, music, battery, charger, dateInIsland: this._dateInIsland});
@@ -171,13 +157,29 @@ export class IslandRow {
         return this._on.below;
     }
 
+    /** Is the pointer on the pause button? */
+    get buttonHover() {
+        return this._button.reactive && this._button.hover;
+    }
+
+    /** Where the cover is, {x, y, side}; null while there is none to be seen. */
+    get coverPlace() {
+        const slot = this._slots.music, side = this._cover.width;
+        return this._on.music >= 1 ? {x: slot.x + this._cover.x, y: (slot.height - side) / 2, side} : null;
+    }
+
+    /** Off while the card draws the cover on its way. */
+    set coverShown(shown) {
+        this._cover.opacity = shown ? 255 : 0;
+    }
+
     get width() {
         return rowLayout(this._on, this._widths, 12 * this._u).width;
     }
 
     /**
      * Put everything in its place in an island of this height. `closed` fades it out while the
-     * password field opens. Returns where the dot goes: {x, opacity}.
+     * password field or the music card opens. Returns where the dot goes: {x, opacity}.
      */
     place(height, closed) {
         const {x} = rowLayout(this._on, this._widths, 12 * this._u);

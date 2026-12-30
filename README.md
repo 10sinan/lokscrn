@@ -25,10 +25,13 @@
 <table>
 <tr>
 <td width="33%" align="center"><img src="docs/img/news.png" alt="The island shows a mail icon, a chat icon, the number 3 and the date"><br><b>Notifications</b><br><sub>Which apps and how many, never the text.</sub></td>
-<td width="33%" align="center"><img src="docs/img/music.png" alt="The island shows a cover, Harbour Lights by The Paper Boats and a pause button"><br><b>Music</b><br><sub>Pause it without unlocking.</sub></td>
+<td width="33%" align="center"><img src="docs/img/music.png" alt="The island shows a cover, Harbour Lights by The Paper Boats and a pause button"><br><b>Music</b><br><sub>Pause or skip it without unlocking.</sub></td>
 <td width="33%" align="center"><img src="docs/img/charger.png" alt="The island shows a charging battery and 64%"><br><b>Battery</b><br><sub>When you plug it in, and when it runs low.</sub></td>
 </tr>
 </table>
+
+<img src="docs/img/card.png" width="420" alt="The island has opened into a card: cover, title, artist, how far the song is, and previous, pause and next buttons"><br>
+<b>Point at the song</b><br><sub>The island opens into a card.</sub>
 
 ## Make it yours
 

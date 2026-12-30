@@ -20,9 +20,11 @@ expect_js(){ local r i; for i in 1 2 3 4 5 6 7 8; do r=$(ev "$2"); [ "$r" = "(tr
 frames(){ local n=$1 js=$2; shift 2; js "(()=>{const {GLib,Gio,Shell}=imports.gi;const go=t=>GLib.timeout_add(0,t,()=>{const f=Gio.File.new_for_path('$W/$n-'+t+'.png').replace(null,false,0,null);new Shell.Screenshot().screenshot(false,f,(o,r)=>{o.screenshot_finish(r);f.close(null)});return false});[$(IFS=,; echo "$*")].forEach(go);$js;return 1})()"; }
 shot(){ frames "$1" 1 1; sleep .4; mv "$W/$1-1.png" "$W/$1.png"; }
 
-# a media player: player NAME [DESKTOP-ENTRY]; media NAME PlayPause|Next; playing NAME prints its status
+# a media player: player NAME [DESKTOP-ENTRY]; media NAME PlayPause|Next|Quirk radio; playing NAME prints its status
 player(){ gjs -m "$T/player.js" "$1" "${2:-$1}" "$W/cover-$1.png" >/dev/null 2>&1 & PLAYERS="$PLAYERS $!"; sleep .8; }
-media(){ gdbus call --session --timeout 5 -d "org.mpris.MediaPlayer2.$1" -o /org/mpris/MediaPlayer2 -m "org.mpris.MediaPlayer2.Player.$2" >/dev/null; }
+media(){ gdbus call --session --timeout 5 -d "org.mpris.MediaPlayer2.$1" -o /org/mpris/MediaPlayer2 -m "org.mpris.MediaPlayer2.Player.$2" "${@:3}" >/dev/null; }
+# how often NAME has been asked for the position
+asked(){ gdbus call --session --timeout 5 -d "org.mpris.MediaPlayer2.$1" -o /org/mpris/MediaPlayer2 -m org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player Asked | grep -oE "[0-9]+" | tail -1; }
 playing(){ gdbus call --session --timeout 5 -d "org.mpris.MediaPlayer2.$1" -o /org/mpris/MediaPlayer2 -m org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player PlaybackStatus | grep -oE 'Playing|Paused'; }
 # check "what" "got" "wanted"
 check(){ [ "$2" = "$3" ] && echo "ok - $1" || echo "NOT OK - $1: wanted '$3', got '$2'"; }
@@ -30,6 +32,8 @@ check(){ [ "$2" = "$3" ] && echo "ok - $1" || echo "NOT OK - $1: wanted '$3', go
 # a virtual mouse: click X Y. It moves first: a pointer that has been still is not over anything yet
 mouse(){ js 'const {Clutter,GLib}=imports.gi; globalThis.GLib=GLib; globalThis.MS=global.stage.context.get_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE); globalThis.click=(x,y)=>{const now=()=>GLib.get_monotonic_time(),at=(ms,f)=>GLib.timeout_add(0,ms,()=>{f();return false});[[0,-40],[150,-10],[300,0]].forEach(([ms,d])=>at(ms,()=>MS.notify_absolute_motion(now(),x+d,y)));at(500,()=>MS.notify_button(now(),Clutter.BUTTON_PRIMARY,Clutter.ButtonState.PRESSED));at(580,()=>MS.notify_button(now(),Clutter.BUTTON_PRIMARY,Clutter.ButtonState.RELEASED))}; 1'; }
 click(){ js "click($1,$2);1"; sleep "${3:-1.2}"; }
+# the pointer goes to X Y in small steps and stays there
+point(){ js "[[0,-12],[60,-6],[120,-3],[180,0],[300,1],[420,0],[540,1]].forEach(([ms,d])=>GLib.timeout_add(0,ms,()=>{MS.notify_absolute_motion(GLib.get_monotonic_time(),$1+d,$2);return false}));1"; sleep "${3:-1.2}"; }
 # where X,Y of the centre of an actor found by a JS expression
 where(){ ev "(()=>{const a=$1;if(!a)return 'none';const e=a.get_transformed_extents();return [Math.round(e.origin.x+e.size.width/2),Math.round(e.origin.y+e.size.height/2)].join(' ')})()" | grep -oE '[0-9]+ [0-9]+' || echo "5 500"; }
 
@@ -40,5 +44,7 @@ unlock_outside(){ gdbus call --system --timeout 5 -d org.freedesktop.login1 -o /
 # our scene and the content of its island; slot NAME is a JS expression: is it on screen?
 SCENE='Main.extensionManager.lookup("lokscrn@10sinan.github.io").stateObj._hooks._scene'
 slot(){ echo "($SCENE._row._slots.$1.visible&&$SCENE._row._slots.$1.opacity===255)"; }
+CARD="$SCENE._card"
+card(){ echo "($CARD.progress===$1&&$CARD.actor.visible===($1===1))"; }      # card 1: open, card 0: closed
 set_lokscrn(){ gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/lokscrn@10sinan.github.io/schemas" set org.gnome.shell.extensions.lokscrn "$@"; sleep .2; }
 calm(){ lock "${1:-2}"; keys '~' .8; }     # locked, with the password field closed again

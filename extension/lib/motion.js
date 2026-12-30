@@ -79,11 +79,16 @@ export function clockLayout({size, widths, center, start, stack, progress, besid
 /**
  * Island outline, kept inside `bounds`. `source` is the island (or panel clock) the animation starts
  * from, `rowWidth` the width of its content, of which `row` (0..1) is there. Without any only the dot is left.
+ * `card` (0..1) opens it into the music card, `open` into the password field, which wins.
  */
-export function islandRect({source, height, shrink, row, rowWidth, open, prompt, pulse, bounds}) {
+export function islandRect({source, height, shrink, row, rowWidth, card = 0, cardSize, open, prompt, pulse, bounds}) {
     const u = height / 28;
     let w = mix(source.width, 40 * u, shrink) + 16 * u * pulse + row * (rowWidth - 6 * u);
     let h = mix(source.height, height, shrink);
+    if (card) {
+        w = mix(w, cardSize.width, card);
+        h = mix(h, cardSize.height, card);
+    }
     w = mix(w, prompt.width, open);
     h = mix(h, prompt.height, open);
     let x = source.x + source.width / 2 - w / 2, y = source.y;

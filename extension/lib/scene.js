@@ -11,6 +11,7 @@ import St from 'gi://St';
 import {formatDateWithCFormatString} from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {MusicCard} from './card.js';
 import * as M from './motion.js';
 import {RevealEffect} from './reveal.js';
 import {IslandRow} from './row.js';
@@ -18,6 +19,8 @@ import {Status} from './status.js';
 
 const BRIGHTNESS = 0.56;
 const GUARD_MS = 400;       // an animation the compositor stopped drawing is finished this late at most
+const DWELL_MS = 200;       // the pointer stays on the island this long before the music card opens
+const LEAVE_MS = 300;       // and may be off the card this long before it closes
 
 /** Move an actor to another parent. Clutter drops the keyboard focus on the way: put it back. */
 function move(actor, parent, index) {
@@ -82,8 +85,10 @@ export class Scene {
     _watchStatus() {
         let status = null;
         const show = () => {
-            if (this._root && status)
-                this._row.update(status, this._state.row === 0);
+            if (!this._root || !status)
+                return;
+            this._row.update(status, this._state.row === 0);
+            this._card.update(status);
         };
         try {
             // GNOME empties its box while the dialog goes away, when half of our actors are gone already
@@ -97,6 +102,8 @@ export class Scene {
 
     /** Keep the island as it is: once GNOME leaves the lock screen, it no longer hides what the user keeps off it. */
     freeze() {
+        this._waitCard(0);
+        this._card?.freeze();
         this._dropStatus();
     }
 
@@ -157,6 +164,17 @@ export class Scene {
             language: this._island.language, dateInIsland: this._date === 'island', onFrame: () => this._render(),
         });
         this._pill.add_child(this._row.actor);
+        this._card = new MusicCard({
+            u: this._u, scale: this._scale, room: Main.layoutManager.primaryMonitor.width * 0.9,
+            accent: this._island.accent, onFrame: () => this._render(),
+        });
+        this._pill.add_child(this._card.actor);
+        this._pill.set({reactive: true, track_hover: true});
+        this._pill.connect('motion-event', () => {
+            this._pointerMoved();
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._pill.connect('notify::hover', () => this._pointerCrossed());
         this._root.add_child(this._pill);
         if (this._picture?.face) {
             const b = this._picture.faceBox;
@@ -169,6 +187,46 @@ export class Scene {
         }
         for (const part of this._parts)      // the clock flies in front of the island
             this._root.set_child_above_sibling(part, null);
+    }
+
+    // ---- music card ----
+
+    /** One wait at a time: for opening or for closing the card. 0 just ends it. */
+    _waitCard(ms, work) {
+        if (this._cardId)
+            GLib.source_remove(this._cardId);
+        this._cardId = ms && GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            this._cardId = 0;
+            work();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** Only the closed, resting island opens into the card; unlocking has a timeline too. */
+    get _cardMayOpen() {
+        return !!this._status?.music && this._open === 0 && this._state.row === 1 && !this._timeline &&
+            this._pill.hover && !this._row.buttonHover;
+    }
+
+    /** Movement, not mere presence: a card that was closed does not come back by itself. */
+    _pointerMoved() {
+        if (this._card.wanted)
+            return;
+        if (!this._cardMayOpen)     // also on the pause button, which must not move away from under the pointer
+            this._waitCard(0);
+        else if (!this._cardId)
+            this._waitCard(DWELL_MS, () => this._cardMayOpen && this._card.open(this._pill.width));
+    }
+
+    _pointerCrossed() {
+        this._waitCard(0);
+        if (!this._pill.hover && this._card.wanted)
+            this._waitCard(LEAVE_MS, () => this._card.close());
+    }
+
+    closeCard() {
+        this._waitCard(0);
+        this._card?.close();
     }
 
     _hideStock() {
@@ -221,6 +279,8 @@ export class Scene {
             d._clock.opacity = 0;
             box.set({scale_x: 1, scale_y: 1, translation_y: 0});
             this._open = value;
+            if (value > 0)
+                this.closeCard();
             this._render();
         };
         d._ensureAuthPrompt = () => {
@@ -341,11 +401,11 @@ export class Scene {
         }
 
         // island
-        const u = this._u, pad = 12 * u, box = this._dialog._promptBox, open = this._open;
+        const u = this._u, pad = 12 * u, box = this._dialog._promptBox, open = this._open, card = this._card.progress;
         const [, , promptWidth, promptHeight] = box.get_preferred_size();
         const rect = M.islandRect({
             source: this._island.rect, height: this._island.height, shrink, pulse,
-            row, rowWidth: this._row.width, open, prompt: {width: promptWidth + 2 * pad, height: promptHeight + 2 * pad}, bounds: m,
+            row, rowWidth: this._row.width, card, cardSize: this._card.size, open, prompt: {width: promptWidth + 2 * pad, height: promptHeight + 2 * pad}, bounds: m,
         });
         box.set_position(Math.round((rect.width - promptWidth) / 2), Math.round(pad));
         box.opacity = 255 * Math.min(1, Math.max(0, open * 2 - 1));
@@ -355,11 +415,17 @@ export class Scene {
         if (radius !== this._radius)
             this._pill.style = `${this._colors} border-radius: ${this._radius = radius}px;`;
         const closed = Math.max(0, 1 - open * 2.5), rowX = (rect.width - this._row.width) / 2;
-        const dot = this._row.place(Math.round(rect.height), row > 0 ? closed : 0);
+        const plain = closed * Math.max(0, 1 - card * 2.5);         // how much is left of the closed island
+        const height = card ? this._island.height : rect.height;    // the row stays at the top of the card
+        const dot = this._row.place(Math.round(height), row > 0 ? plain : 0);
         this._row.actor.set_position(Math.round(rowX), Math.round((1 - row) * 16 * u));
-        this._row.actor.opacity = 255 * closed * Math.min(1, Math.max(0, row * 1.5 - 0.5));
-        this._dot.set_position(M.mix((rect.width - 6 * u) / 2, rowX + dot.x, row), (rect.height - 6 * u) / 2);
-        this._dot.opacity = 255 * closed * M.mix(1, dot.opacity, Math.min(1, row)) * (this._face ? Math.min(1, shrink * 2) : 1);
+        this._row.actor.opacity = 255 * plain * Math.min(1, Math.max(0, row * 1.5 - 0.5));
+        this._dot.set_position(M.mix((rect.width - 6 * u) / 2, rowX + dot.x, row), (height - 6 * u) / 2);
+        this._dot.opacity = 255 * plain * M.mix(1, dot.opacity, Math.min(1, row)) * (this._face ? Math.min(1, shrink * 2) : 1);
+        const cardX = Math.round((rect.width - this._card.size.width) / 2), cover = this._row.coverPlace;
+        this._card.actor.set_position(cardX, 0);
+        this._row.coverShown = !card;
+        this._card.place(closed, cover && {...cover, x: rowX + cover.x - cardX});
         if (this._face)
             this._face.opacity = 255 * Math.max(0, 1 - shrink * 4);
         if (this._still)            // the real clock, until ours takes off
@@ -508,14 +574,17 @@ export class Scene {
      */
     unlock(done, onFrame) {
         this._settle();
+        this._waitCard(0);
+        this._card.freeze();
         this._whenSettled(onFrame, () => {
-            const from = {...this._state}, open = this._open;
+            const from = {...this._state}, open = this._open, card = this._card.progress;
             this._run(M.UNLOCK_MS, p => {
                 const f = M.unlockFrame(p);
                 for (const key of ['reveal', 'clock', 'shrink', 'row', 'date'])
                     this._state[key] = from[key] * f[key];
                 this._state.pulse = 0;
                 this._open = open * f.date;
+                this._card.progress = card * f.date;
                 this._render();
                 onFrame?.();
             }, done);
@@ -527,6 +596,8 @@ export class Scene {
     _forget() {
         this._stop();
         this._dropStatus();
+        this._waitCard(0);
+        this._card?.destroy();
         this._row?.destroy();
         if (this._laterId)
             global.compositor.get_laters().remove(this._laterId);

@@ -27,7 +27,7 @@
       <default>true</default><summary>Icons of the apps with notifications, and their number</summary>
     </key>
     <key name="show-music" type="b">
-      <default>true</default><summary>The playing song, with a pause button</summary>
+      <default>true</default><summary>The playing song, with buttons to pause and skip</summary>
     </key>
     <key name="show-battery" type="b">
       <default>true</default><summary>Battery when the charger is plugged in or out, and when it is low</summary>
