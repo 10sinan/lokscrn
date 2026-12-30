@@ -31,6 +31,9 @@ const login = Gio.DBusExportedObject.wrapJSObject(res('org.freedesktop.login1.Ma
 login.export(bus, '/org/freedesktop/login1');
 const sess = Gio.DBusExportedObject.wrapJSObject(res('org.freedesktop.login1.Session'), { Active: true, Class: 'user', Id: 't1', Name: 'test', Remote: false, State: 'active', Type: 'wayland', SetLockedHint(b) { log('LockedHint ' + b); } });
 sess.export(bus, SP);
+// test.Session.Unlock: unlocked from outside, like `loginctl unlock-session`
+const outside = Gio.DBusExportedObject.wrapJSObject('<node><interface name="test.Session"><method name="Unlock"/></interface></node>', {Unlock() { sess.emit_signal('Unlock', null); }});
+outside.export(bus, SP);
 const usr = Gio.DBusExportedObject.wrapJSObject(res('org.freedesktop.login1.User'), { Display: ['t1', SP], Sessions: [['t1', SP]] }); try { usr.export(bus, UP); } catch (e) { log(e.message); }
 // a laptop battery; test.Battery.Set STATE PERCENT changes it (1 charging, 2 running down, 4 full)
 const power = {IsPresent: true, State: 2, Percentage: 64}, V2 = (t, v) => new GLib.Variant(t, v);

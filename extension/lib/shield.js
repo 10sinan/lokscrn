@@ -114,6 +114,7 @@ export class ShieldHooks {
             // stay above the desktop that is about to come back until the blur is gone
             this._try(() => {
                 if (this._scene?.attached) {
+                    this._scene.freeze();
                     this._stayOnTop();
                     group.style = 'background-color: transparent;';     // the desktop shows below the blur
                 }

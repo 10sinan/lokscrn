@@ -14,8 +14,8 @@ export class Status {
         this._box = box;
         this._onChange = onChange;
         this._wants = key => settings.get_boolean(key);
-        this._players = new Set();
-        this.news = this.music = this.battery = null;
+        this._players = new Map();      // player -> its message in GNOME's box
+        this.news = this.music = this.battery = this._lastKnown = null;
         this.charger = false;
         this.refresh();
         if (this._wants('show-battery'))
@@ -49,10 +49,12 @@ export class Status {
 
     _readMusic() {
         for (const [player, message] of this._box._players) {
-            if (this._players.has(player))
+            const known = this._players.get(player);
+            if (known === message)
                 continue;
-            this._players.add(player);
-            player.connectObject('changed', () => this.refresh(), this);
+            if (!known)
+                player.connectObject('changed', () => this.refresh(), this);
+            this._players.set(player, message);     // a player that was away returns with a new message
             message.connectObject('notify::visible', () => this.refresh(), this);   // the user's choice for this app
         }
         const allowed = [...this._box._players].filter(([, message]) => message.visible).map(([player]) => player);
@@ -85,9 +87,10 @@ export class Status {
     _readBattery() {
         const get = name => this._power.get_cached_property(name)?.unpack();
         const now = batteryView({present: get('IsPresent') ?? false, state: get('State') ?? 0, percent: get('Percentage') ?? 0});
-        if (chargerMoved(this.battery, now))
+        if (chargerMoved(this._lastKnown, now))
             this._showCharger();
         this.battery = now;
+        this._lastKnown = now ?? this._lastKnown;   // the state can be unknown for a moment on the way
         if (!now)
             this.charger = false;
         this._onChange();
@@ -107,7 +110,7 @@ export class Status {
 
     destroy() {
         this._onChange = () => {};
-        for (const player of this._players)
+        for (const player of this._players.keys())
             player.disconnectObject(this);
         for (const message of this._box._players.values())
             message.disconnectObject(this);

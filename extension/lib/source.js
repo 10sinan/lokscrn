@@ -64,7 +64,7 @@ export function findIsland(follow = true) {
             ...follow ? damlaStyle() : {},
         };
     }
-    // no Damla: grow out of the panel clock
+    // no island: grow out of the panel clock
     const box = Main.panel.statusArea.dateMenu?.container;
     const m = Main.layoutManager.primaryMonitor;
     const r = box?.mapped && box.width > 0 ? rectOf(box) : {x: m.x + m.width / 2 - 50, y: m.y, width: 100, height: compact + 4};
@@ -76,6 +76,7 @@ export function findIsland(follow = true) {
         clockActor: label,
         actor: box ?? null,
         colors: PLAIN,
+        ...follow ? damlaStyle() : {},     // Damla may be on without its island on screen
     };
 }
 

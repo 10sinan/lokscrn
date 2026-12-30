@@ -95,6 +95,11 @@ export class Scene {
         }
     }
 
+    /** Keep the island as it is: once GNOME leaves the lock screen, it no longer hides what the user keeps off it. */
+    freeze() {
+        this._dropStatus();
+    }
+
     _dropStatus() {
         this._status?.destroy();
         this._status = null;

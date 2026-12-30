@@ -35,6 +35,8 @@ where(){ ev "(()=>{const a=$1;if(!a)return 'none';const e=a.get_transformed_exte
 
 # the laptop battery: battery STATE PERCENT (1 charging, 2 running down, 4 full)
 battery(){ gdbus call --system --timeout 5 -d org.freedesktop.UPower -o /org/freedesktop/UPower/devices/DisplayDevice -m test.Battery.Set "$1" "$2" >/dev/null; }
+# unlocked from outside, without the password field
+unlock_outside(){ gdbus call --system --timeout 5 -d org.freedesktop.login1 -o /org/freedesktop/login1/session/t1 -m test.Session.Unlock >/dev/null; sleep "${1:-2.4}"; }
 # our scene and the content of its island; slot NAME is a JS expression: is it on screen?
 SCENE='Main.extensionManager.lookup("lokscrn@10sinan.github.io").stateObj._hooks._scene'
 slot(){ echo "($SCENE._row._slots.$1.visible&&$SCENE._row._slots.$1.opacity===255)"; }
