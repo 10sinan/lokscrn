@@ -8,6 +8,7 @@ import GLib from 'gi://GLib';
 import {batteryView, chargerMoved, pickPlayer, summarize} from './content.js';
 
 const CHARGER_MS = 3000;    // how long plugging in or out is shown
+const POSITION_MS = 1000;   // a player that takes longer to say how far the song is does without
 
 export class Status {
     constructor({box, settings, onChange}) {
@@ -16,7 +17,8 @@ export class Status {
         this._wants = key => settings.get_boolean(key);
         this._players = new Map();      // player -> its message in GNOME's box
         this.news = this.music = this.battery = this._lastKnown = null;
-        this.charger = false;
+        this.charger = this.between = false;
+        this._cancellable = new Gio.Cancellable();
         this.refresh();
         if (this._wants('show-battery'))
             this._watchBattery();
@@ -27,6 +29,7 @@ export class Status {
         if (!this._box)
             return;
         this.news = this._read('show-notifications', () => this._readNews());
+        this.between = false;       // the player shown last has stopped, maybe only until its next song
         this.music = this._read('show-music', () => this._readMusic());
         this._onChange();
     }
@@ -59,17 +62,40 @@ export class Status {
         }
         const allowed = [...this._box._players].filter(([, message]) => message.visible).map(([player]) => player);
         const player = this._player = pickPlayer(allowed, this._player);
-        if (!player)
+        if (!player) {
+            this.between = allowed.includes(this._shown);
             return null;
+        }
+        this._shown = player;
+        const title = player.trackTitle, artists = player.trackArtists.join(', ');
+        const metadata = name => player._playerProxy.Metadata?.[name]?.deepUnpack();
         return {
-            text: [player.trackTitle, player.trackArtists.join(', ')].filter(Boolean).join(' – '),
+            text: [title, artists].filter(Boolean).join(' – '), title, artists,
             cover: player.trackCoverUrl, playing: player.status === 'Playing',
-            toggle: () => player.playPause(),
+            track: [player._busName, metadata('mpris:trackid'), title, artists].join('\n'),
+            length: Number(metadata('mpris:length')),       // microseconds; NaN if the player does not say
+            canNext: !!player.canGoNext, canPrevious: !!player.canGoPrevious,
+            toggle: () => player.playPause(), next: () => player.next(), previous: () => player.previous(),
+            position: answer => this._askPosition(player, answer),
         };
     }
 
+    /** Players do not announce how far the song is, they have to be asked. Answers in microseconds, NaN if unknown. */
+    _askPosition(player, answer) {
+        Gio.DBus.session.call(player._busName, '/org/mpris/MediaPlayer2', 'org.freedesktop.DBus.Properties', 'Get',
+            new GLib.Variant('(ss)', ['org.mpris.MediaPlayer2.Player', 'Position']), new GLib.VariantType('(v)'),
+            Gio.DBusCallFlags.NO_AUTO_START, POSITION_MS, this._cancellable, (bus, result) => {
+                let us = NaN;
+                try {
+                    us = Number(bus.call_finish(result).recursiveUnpack()[0]);
+                } catch {
+                    // gone, too slow, or it does not know: the card does without the line
+                }
+                answer(us);
+            });
+    }
+
     _watchBattery() {
-        this._cancellable = new Gio.Cancellable();
         Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, null, 'org.freedesktop.UPower',
             '/org/freedesktop/UPower/devices/DisplayDevice', 'org.freedesktop.UPower.Device', this._cancellable, (_o, result) => {
                 try {
@@ -115,8 +141,9 @@ export class Status {
         for (const message of this._box._players.values())
             message.disconnectObject(this);
         this._players.clear();
+        this._player = this._shown = null;
         this._box = null;
-        this._cancellable?.cancel();
+        this._cancellable.cancel();
         if (this._chargerId)
             GLib.source_remove(this._chargerId);
         this._chargerId = 0;

@@ -14,6 +14,6 @@ click $(where "$R._button"); check "the button pauses" "$(playing song)" Paused;
 expect_js "without opening the password field" "$SCENE._open===0"; expect_js "the song stays" "$(slot music)"
 click $(where "$R._button"); check "and resumes" "$(playing song)" Playing
 media song Next; sleep .6; look long; expect_js "a long title is cut" "$SCENE._pill.width<900&&$R._song.clutter_text.get_layout().is_ellipsized()"
-AT=$(where "$R._button"); click $(where "$R._song"); expect_js "a click next to the button opens the password field" "$SCENE._open===1&&!$R._button.mapped"
+AT=$(where "$R._button"); click 300 700; expect_js "a click next to the island opens the password field" "$SCENE._open===1&&!$R._button.mapped"
 click $AT; check "where the button was, nothing reacts" "$(playing song)" Playing
 unlock; expect "unlocks" "open stock user"

@@ -60,8 +60,8 @@ msgstr "Uygulama simgeleri ve sayı; metin görünmez. GNOME'da kilit ekranına 
 msgid "Music"
 msgstr "Müzik"
 
-msgid "The playing song, with a pause button"
-msgstr "Çalan şarkı ve duraklatma düğmesi"
+msgid "The playing song, with a pause button. Point at it for more."
+msgstr "Çalan şarkı ve duraklatma düğmesi. Fareyle üstüne gelince fazlası açılır."
 
 msgid "Battery"
 msgstr "Pil"

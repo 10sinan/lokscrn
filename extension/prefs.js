@@ -23,7 +23,7 @@ export default class LokscrnPreferences extends ExtensionPreferences {
         page.add(island);
         island.add(this._switch(settings, 'show-notifications', _('Notifications'),
             _('App icons and a number, never the text. Leaves out apps that GNOME keeps off the lock screen.')));
-        island.add(this._switch(settings, 'show-music', _('Music'), _('The playing song, with a pause button')));
+        island.add(this._switch(settings, 'show-music', _('Music'), _('The playing song, with a pause button. Point at it for more.')));
         island.add(this._switch(settings, 'show-battery', _('Battery'),
             _('When the charger is plugged in or out, and when the battery is low')));
 

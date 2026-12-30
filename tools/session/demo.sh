@@ -22,4 +22,5 @@ gif damla demo 960 & gif plain panel 640 &
 S=$O/stills
 for n in below beside stacked large; do magick "$S/$n.png" -resize 960x -strip -quality 88 "$I/$n.jpg" & done
 for n in island open wrong news charger music; do magick "$S/$n.png" -gravity north -crop 420x100+0+0 +repage -strip "$I/$n.png" & done
+magick "$S/card.png" -gravity north -crop 420x150+0+0 +repage -strip "$I/card.png" &
 wait; ls -l "$I"

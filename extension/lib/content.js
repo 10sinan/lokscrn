@@ -76,3 +76,20 @@ export function rowLayout(on, widths, gap) {
 
 /** Fades in during the second half, so that two things never lie on top of each other. */
 export const fade = on => Math.min(1, Math.max(0, on * 2 - 1));
+
+const DAY = 24 * 3600 * 1e6;
+
+/** Microseconds, as players count, -> "1:12" or "1:02:03" */
+export function formatTime(us) {
+    const s = Math.floor(us / 1e6), two = n => String(n).padStart(2, '0');
+    const [hours, minutes, seconds] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60];
+    return hours ? `${hours}:${two(minutes)}:${two(seconds)}` : `${minutes}:${two(seconds)}`;
+}
+
+/** How far the song is; null if the player does not know, as with radio (some then report an absurd length). */
+export function progress(position, length) {
+    if (!Number.isFinite(position) || !Number.isFinite(length) || length <= 0 || length > 10 * DAY)
+        return null;
+    const at = Math.max(0, Math.min(position, length));
+    return {share: at / length, elapsed: formatTime(at), total: formatTime(length)};
+}

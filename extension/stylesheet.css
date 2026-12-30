@@ -3,8 +3,12 @@
 .lokscrn-island-text { font-size: 10.5pt; font-weight: 700; color: #ffffff; }
 .lokscrn-island-icon { color: #ffffff; }
 .lokscrn-low .lokscrn-island-text, .lokscrn-low .lokscrn-island-icon { color: #f5b841; }
-.lokscrn-pause { border-radius: 99px; }
-.lokscrn-pause:hover { background-color: rgba(255, 255, 255, 0.16); }
+.lokscrn-media { border-radius: 99px; }
+.lokscrn-media:hover { background-color: rgba(255, 255, 255, 0.16); }
+.lokscrn-card-small { font-size: 9pt; font-weight: 600; color: rgba(255, 255, 255, 0.72); }
+.lokscrn-card-time { font-feature-settings: "tnum"; }
+.lokscrn-line { border-radius: 99px; background-color: rgba(255, 255, 255, 0.22); }
+.lokscrn-line-fill { border-radius: 99px; background-color: #6ee09a; }
 .lokscrn-clock { font-weight: 700; font-feature-settings: "tnum"; color: #ffffff; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.4); }
 .lokscrn-date { font-weight: 600; color: #ffffff; text-shadow: 0 4px 26px rgba(0, 0, 0, 0.45); }
 
