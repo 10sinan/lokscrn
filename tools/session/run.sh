@@ -2,6 +2,7 @@
 # Runs one scenario in a throwaway GNOME session (own home, session bus and a fake login service).
 # Your real session is never touched.
 # usage: tools/session/run.sh tools/session/scenarios/NAME.sh
+#   DAMLA test with this copy of Damla's extension folder instead of the installed one
 #   PACK  test this built package instead of extension/
 #   EXTS  enabled extensions, in order    EXTRA  names of installed extensions to copy in    MON  monitor sizes, e.g. "1920x1080 1280x720"
 T=$(dirname "$(readlink -f "$0")"); P=$(readlink -f "$T/../.."); S=$(readlink -f "$1"); N=$(basename "$S" .sh)
@@ -16,7 +17,8 @@ else
     cp -r "$P/extension" "$L"; mkdir -p "$L/locale/tr/LC_MESSAGES"; msgfmt -o "$L/locale/tr/LC_MESSAGES/lokscrn.mo" "$P/po/tr.po"
 fi
 glib-compile-schemas "$L/schemas"
-DAMLA=damla@10sinan.github.io; [ -d "$HOME/.local/share/gnome-shell/extensions/$DAMLA" ] && cp -r "$HOME/.local/share/gnome-shell/extensions/$DAMLA" "$E/"
+D=damla@10sinan.github.io; DAMLA=${DAMLA:-$HOME/.local/share/gnome-shell/extensions/$D}
+[ -d "$DAMLA" ] && cp -rL "$DAMLA" "$E/$D" && glib-compile-schemas "$E/$D/schemas"
 for x in $EXTRA; do cp -r "$HOME/.local/share/gnome-shell/extensions/$x" "$E/"; done      # more of your own extensions
 service(){ printf '[D-BUS Service]\nName=%s\nExec=%s\n' "$1" "$2" > "$W/svc/$1.service"; }
 service ca.desrt.dconf /usr/libexec/dconf-service

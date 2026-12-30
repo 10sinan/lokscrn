@@ -3,6 +3,7 @@
 // Progress values run from 0 (plain desktop) to 1 (locked):
 //   reveal  blur spreading out of the island      clock  clock flying to the centre
 //   shrink  island closing behind the clock       date   date appearing
+//   row     content of the island appearing
 
 export const LOCK_MS = 1500;
 export const UNLOCK_MS = 820;
@@ -34,6 +35,7 @@ export function lockFrame(t, datePosition = 'island') {
         reveal: easeInOut(t / 700),
         clock: spring((t - 260) / 890, 0.8),
         shrink: easeInOut(t / 520),
+        row: spring((t - 430) / 800, 0.86),
         date: datePosition === 'island' ? spring((t - 430) / 800, 0.86) : easeOut((t - 800) / 650),
         pulse: t > 0 && t < 300 ? Math.sin(Math.PI * t / 300) : 0,
     };
@@ -50,8 +52,8 @@ export function settleDetector() {
 
 /** State at progress `p` (0..1) of unlocking. */
 export function unlockFrame(p) {
-    const back = 1 - easeInOut(p);
-    return {reveal: back, clock: back, shrink: back, date: 1 - easeOut(p * 2.2)};
+    const back = 1 - easeInOut(p), text = 1 - easeOut(p * 2.2);
+    return {reveal: back, clock: back, shrink: back, row: text, date: text};
 }
 
 /**
@@ -74,10 +76,13 @@ export function clockLayout({size, widths, center, start, stack, progress, besid
     return {parts, centerX: cx, left: cx - half, right: cx + half, gap, below};
 }
 
-/** Island outline, kept inside `bounds`. `source` is the island (or panel clock) the animation starts from. */
-export function islandRect({source, height, shrink, date, dateWidth, open, prompt, pulse, bounds}) {
+/**
+ * Island outline, kept inside `bounds`. `source` is the island (or panel clock) the animation starts
+ * from, `rowWidth` the width of its content, of which `row` (0..1) is there. Without any only the dot is left.
+ */
+export function islandRect({source, height, shrink, row, rowWidth, open, prompt, pulse, bounds}) {
     const u = height / 28;
-    let w = mix(source.width, 40 * u, shrink) + 16 * u * pulse + date * (dateWidth + 8 * u);
+    let w = mix(source.width, 40 * u, shrink) + 16 * u * pulse + row * (rowWidth - 6 * u);
     let h = mix(source.height, height, shrink);
     w = mix(w, prompt.width, open);
     h = mix(h, prompt.height, open);

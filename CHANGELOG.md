@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- **The island tells you more while the screen is locked:** the apps with new notifications and how many there are, the playing song with a pause button, the battery when the charger is plugged in or out and when it runs low. Each can be switched off.
+- Notifications never show their text, and apps that GNOME keeps off the lock screen stay off it.
+- New setting *Stay on while charging*, off by default: the locked screen does not go dark while the charger is plugged in.
+- While music plays, a date that belongs in the island moves below the clock.
+- **Matches [Damla](https://github.com/10sinan/damla):** its accent colour and its language, if that version of Damla passes them on. Can be switched off.
+- Fixed: GNOME's own media buttons could still be clicked on the lock screen although they were not drawn.
+
 ## 0.1.0
 
 First release. GNOME Shell 50 only.

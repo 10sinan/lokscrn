@@ -39,8 +39,8 @@ msgstr "Saatin altında"
 msgid "Next to the clock"
 msgstr "Saatin yanında"
 
-msgid "Blur and motion"
-msgstr "Bulanıklık ve hareket"
+msgid "Look and motion"
+msgstr "Görünüm ve hareket"
 
 msgid "Changes show the next time the screen is locked."
 msgstr "Değişiklikler ekran bir sonraki kilitlendiğinde görünür."
@@ -50,3 +50,39 @@ msgstr "Bulanıklık gücü"
 
 msgid "Animation speed (%)"
 msgstr "Animasyon hızı (%)"
+
+msgid "Notifications"
+msgstr "Bildirimler"
+
+msgid "App icons and a number, never the text. Leaves out apps that GNOME keeps off the lock screen."
+msgstr "Uygulama simgeleri ve sayı; metin görünmez. GNOME'da kilit ekranına kapatılan uygulamalar çıkmaz."
+
+msgid "Music"
+msgstr "Müzik"
+
+msgid "The playing song, with a pause button"
+msgstr "Çalan şarkı ve duraklatma düğmesi"
+
+msgid "Battery"
+msgstr "Pil"
+
+msgid "When the charger is plugged in or out, and when the battery is low"
+msgstr "Şarj kablosu takılınca, çıkarılınca ve pil azalınca"
+
+msgid "Match Damla"
+msgstr "Damla'ya uy"
+
+msgid "Use the colours and the language of the Damla extension, if it is on"
+msgstr "Açıksa Damla eklentisinin renklerini ve dilini kullanır"
+
+msgid "Island"
+msgstr "Island"
+
+msgid "Screen"
+msgstr "Ekran"
+
+msgid "Stay on while charging"
+msgstr "Şarjdayken açık kalsın"
+
+msgid "The locked screen does not go dark while the charger is plugged in"
+msgstr "Şarj kablosu takılıyken kilit ekranı kararmaz"

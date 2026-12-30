@@ -1,4 +1,4 @@
-// Test only: stand-in for GDM and logind on a private bus. Accepts the password "right".
+// Test only: stand-in for GDM, logind and UPower on a private bus. Accepts the password "right".
 import Gio from 'gi://Gio'; import GLib from 'gi://GLib'; import Gdm from 'gi://Gdm?version=1.0';
 const xml = c => { const s = new GLib.String(''); c.interface_info().generate_xml(0, s); return `<node>${s.str}</node>`; };
 const res = n => new TextDecoder().decode(Gio.Resource.load('/usr/share/gnome-shell/gnome-shell-dbus-interfaces.gresource').lookup_data(`/org/gnome/shell/dbus-interfaces/${n}.xml`, 0).get_data());
@@ -31,6 +31,19 @@ const login = Gio.DBusExportedObject.wrapJSObject(res('org.freedesktop.login1.Ma
 login.export(bus, '/org/freedesktop/login1');
 const sess = Gio.DBusExportedObject.wrapJSObject(res('org.freedesktop.login1.Session'), { Active: true, Class: 'user', Id: 't1', Name: 'test', Remote: false, State: 'active', Type: 'wayland', SetLockedHint(b) { log('LockedHint ' + b); } });
 sess.export(bus, SP);
+// test.Session.Unlock: unlocked from outside, like `loginctl unlock-session`
+const outside = Gio.DBusExportedObject.wrapJSObject('<node><interface name="test.Session"><method name="Unlock"/></interface></node>', {Unlock() { sess.emit_signal('Unlock', null); }});
+outside.export(bus, SP);
 const usr = Gio.DBusExportedObject.wrapJSObject(res('org.freedesktop.login1.User'), { Display: ['t1', SP], Sessions: [['t1', SP]] }); try { usr.export(bus, UP); } catch (e) { log(e.message); }
-for (const n of ['org.gnome.DisplayManager', 'org.freedesktop.login1']) Gio.bus_own_name_on_connection(bus, n, 0, null, null);
+// a laptop battery; test.Battery.Set STATE PERCENT changes it (1 charging, 2 running down, 4 full)
+const power = {IsPresent: true, State: 2, Percentage: 64}, V2 = (t, v) => new GLib.Variant(t, v);
+const battery = Gio.DBusExportedObject.wrapJSObject('<node><interface name="org.freedesktop.UPower.Device"><property name="IsPresent" type="b" access="read"/><property name="State" type="u" access="read"/><property name="Percentage" type="d" access="read"/></interface></node>',
+    power), DD = '/org/freedesktop/UPower/devices/DisplayDevice';
+battery.export(bus, DD);
+const manager = Gio.DBusExportedObject.wrapJSObject('<node><interface name="org.freedesktop.UPower"><property name="OnBattery" type="b" access="read"/></interface></node>', {get OnBattery() { return power.State === 2; }});
+manager.export(bus, '/org/freedesktop/UPower');
+const setter = Gio.DBusExportedObject.wrapJSObject('<node><interface name="test.Battery"><method name="Set"><arg type="u" direction="in"/><arg type="d" direction="in"/></method></interface></node>', {
+    Set(state, percent) { Object.assign(power, {State: state, Percentage: percent}); battery.emit_property_changed('State', V2('u', state)); battery.emit_property_changed('Percentage', V2('d', percent)); battery.flush(); manager.emit_property_changed('OnBattery', V2('b', state === 2)); manager.flush(); }});
+setter.export(bus, DD);
+for (const n of ['org.gnome.DisplayManager', 'org.freedesktop.login1', 'org.freedesktop.UPower']) Gio.bus_own_name_on_connection(bus, n, 0, null, null);
 log('up'); new GLib.MainLoop(null, false).run();

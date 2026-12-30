@@ -3,14 +3,17 @@
 // GNOME still does all the locking, unlocking and password checking. Only its curtain
 // movement is replaced. Every hook calls the original, and an error in our code only ever
 // removes the scene: it must never stop the screen from being locked.
+import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
+import {Charger} from './charger.js';
 import {Scene} from './scene.js';
 import {capture, findIsland} from './source.js';
 
+const FADE_MS = 300;        // GNOME's own fade after locking by hand
 const HOLD_MS = 10000;      // after locking by hand the screen stays on until this much inactivity
 
 const describeMonitors = () => JSON.stringify(Main.layoutManager.monitors.map(
@@ -22,7 +25,7 @@ export class ShieldHooks {
         this._shield = Main.screenShield;
         this._scene = null;
         this._undo = [];
-        this._holdId = 0;
+        this._holdId = this._unplugId = 0;
         if (this._shield)
             this._install();
     }
@@ -114,6 +117,7 @@ export class ShieldHooks {
             // stay above the desktop that is about to come back until the blur is gone
             this._try(() => {
                 if (this._scene?.attached) {
+                    this._scene.freeze();
                     this._stayOnTop();
                     group.style = 'background-color: transparent;';     // the desktop shows below the blur
                 }
@@ -124,15 +128,18 @@ export class ShieldHooks {
         // GNOME turns the screen black 0.3 s after locking by hand: wait for inactivity
         this._wrap(shield, '_activateFade', original => (lightbox, time) => {
             // before sleep GNOME's own fade is kept: it holds sleep back until it is on screen
-            if (!this._scene?.attached || lightbox !== shield._shortLightbox || time === 0 || this._sleeping) {
+            const ours = lightbox === shield._shortLightbox || this._staysOn;
+            if (!this._scene?.attached || !ours || time === 0 || this._sleeping) {
                 original(lightbox, time);
                 return;
             }
+            if (lightbox === shield._longLightbox)      // GNOME: nobody has been here for long
+                return;
             this._clearHold();
             try {
                 // uninhibitable: a playing video must not keep a locked screen lit
                 this._holdId = shield.idleMonitor.add_idle_watch_full(HOLD_MS,
-                    () => this._fadeNow(), Meta.IdleMonitorWatchFlags.UNINHIBITABLE);
+                    () => this._staysOn || this._fadeNow(), Meta.IdleMonitorWatchFlags.UNINHIBITABLE);
             } catch (e) {
                 logError(e, '[lokscrn] cannot wait for inactivity');
                 original(lightbox, time);
@@ -143,9 +150,24 @@ export class ShieldHooks {
             this._holdFade = () => original(lightbox, time);
         });
 
+        // touched while dark: GNOME would switch the display off again soon
+        this._wrap(shield, '_onUserBecameActive', original => () => {
+            original();
+            this._try(() => this._syncStaysOn());
+        });
+
+        this._charger = new Charger(() => this._try(() => this._syncStaysOn()));
+        const staysOnId = this._settings.connect('changed::stay-on-charging', () => this._try(() => this._syncStaysOn()));
+        this._undo.push(() => {
+            this._settings.disconnect(staysOnId);
+            this._charger.destroy();
+        });
+
         // going to sleep: skip the animation, so that the blur and GNOME's fade are drawn in time
         const sleepId = shield._loginManager.connect('prepare-for-sleep', (_m, aboutToSuspend) => {
             this._sleeping = aboutToSuspend;
+            if (!aboutToSuspend)
+                this._try(() => this._syncStaysOn());
             if (!aboutToSuspend || !this._scene)
                 return;
             this._try(() => this._scene?.finishNow());
@@ -161,7 +183,7 @@ export class ShieldHooks {
     }
 
     _begin() {
-        const shield = this._shield, island = findIsland();
+        const shield = this._shield, island = findIsland(this._settings.get_boolean('follow-damla'));
         this._monitors = describeMonitors();
         let picture = null;
         try {
@@ -220,6 +242,40 @@ export class ShieldHooks {
         }
     }
 
+    /** The user wants the locked screen lit while the charger is plugged in, and it is. */
+    get _staysOn() {
+        return this._settings.get_boolean('stay-on-charging') && this._charger.plugged;
+    }
+
+    /** The charger, the setting or the screen has changed. */
+    _syncStaysOn() {
+        const shield = this._shield;
+        if (!this._scene?.attached || this._sleeping)
+            return;
+        if (this._staysOn) {
+            this._clearUnplug();
+            // lit, but GNOME still says that the screen saver is on: take that back and wait again
+            if (shield.active && !shield._shortLightbox.active && !shield._longLightbox.active) {
+                shield._setActive(false);
+                shield._activateFade(shield._shortLightbox, FADE_MS);
+            }
+        } else if (this._holdFade && !this._unplugId) {
+            // the wait may have ended long ago; leave time to see what the island says about the charger
+            this._unplugId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HOLD_MS, () => {
+                this._unplugId = 0;
+                if (shield.idleMonitor.get_idletime() >= HOLD_MS)
+                    this._fadeNow();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    _clearUnplug() {
+        if (this._unplugId)
+            GLib.source_remove(this._unplugId);
+        this._unplugId = 0;
+    }
+
     _fadeNow() {
         const fade = this._holdFade;
         this._clearHold();
@@ -227,6 +283,7 @@ export class ShieldHooks {
     }
 
     _clearHold() {
+        this._clearUnplug();
         if (this._holdId)
             this._shield.idleMonitor.remove_watch(this._holdId);
         this._holdId = 0;

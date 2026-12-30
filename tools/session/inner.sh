@@ -17,4 +17,4 @@ gjs -m "$T/win.js" >/dev/null 2>&1 & WN=$!
 sleep 1.8; ev 'Main.overview.hide();1' >/dev/null; sleep .7; keyboard
 source "$1"
 echo done
-kill $WN $GS $MK $SB 2>/dev/null; wait $GS 2>/dev/null
+kill $PLAYERS $WN $GS $MK $SB 2>/dev/null; wait $GS 2>/dev/null
