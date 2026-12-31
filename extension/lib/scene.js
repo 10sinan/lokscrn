@@ -15,6 +15,7 @@ import {MusicCard} from './card.js';
 import * as M from './motion.js';
 import {RevealEffect} from './reveal.js';
 import {IslandRow} from './row.js';
+import {liveIsland} from './source.js';
 import {Status} from './status.js';
 
 const BRIGHTNESS = 0.56;
@@ -569,6 +570,18 @@ export class Scene {
     }
 
     /**
+     * Damla comes back closed, even if it was open when the screen was locked, and is still
+     * growing while we move: go where it is now, not where it was.
+     */
+    _followIsland() {
+        const live = liveIsland();
+        if (!live)
+            return;
+        this._island.rect = live.rect;
+        this._island.clock = live.clock ?? this._island.clock;
+    }
+
+    /**
      * GNOME turns the other extensions back on right now, which keeps it from drawing for up to
      * half a second. Nobody sees that while the picture stands still, so move only afterwards.
      */
@@ -579,6 +592,7 @@ export class Scene {
         this._whenSettled(onFrame, () => {
             const from = {...this._state}, open = this._open, card = this._card.progress;
             this._run(M.UNLOCK_MS, p => {
+                this._followIsland();
                 const f = M.unlockFrame(p);
                 for (const key of ['reveal', 'clock', 'shrink', 'row', 'date'])
                     this._state[key] = from[key] * f[key];

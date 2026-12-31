@@ -42,23 +42,29 @@ function damlaStyle() {
     }
 }
 
+/** Damla's centre island as it is on screen right now: {rect, clock, hit, pill, clockActor}, or null. */
+export function liveIsland() {
+    const hit = Main.layoutManager.uiGroup.get_children()
+        .find(a => a.mapped && a.has_style_class_name?.('di-hitbox-center'));
+    const pill = hit && find(hit, 'di-island-center');
+    if (!pill)
+        return null;
+    const clockActor = find(hit, 'di-clock');
+    return {rect: rectOf(pill), clock: clockActor?.mapped ? rectOf(clockActor) : null, hit, pill, clockActor};
+}
+
 /**
  * Island to start from: {rect, clock, colors, actors to hide}. Never null.
  * With `follow` it keeps Damla's look: colours, accent and language.
  */
 export function findIsland(follow = true) {
     const compact = Math.max(18, Main.panel.height - 4);
-    const hit = Main.layoutManager.uiGroup.get_children()
-        .find(a => a.mapped && a.has_style_class_name?.('di-hitbox-center'));
-    const pill = hit && find(hit, 'di-island-center');
-    if (pill) {
-        const node = pill.get_theme_node();
-        const clock = find(hit, 'di-clock');
+    const live = liveIsland();
+    if (live) {
+        const {rect, clock, hit, pill, clockActor} = live, node = pill.get_theme_node();
         return {
-            rect: rectOf(pill),
+            rect, clock, clockActor,
             height: Math.min(compact, pill.height),
-            clock: clock?.mapped ? rectOf(clock) : null,
-            clockActor: clock,
             actor: hit,
             colors: follow ? {background: css(node.get_background_color()), border: css(node.get_border_color(0))} : PLAIN,
             ...follow ? damlaStyle() : {},
