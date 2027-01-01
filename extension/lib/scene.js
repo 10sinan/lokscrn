@@ -111,7 +111,8 @@ export class Scene {
 
     /** Whatever moves while the screen stays locked jumps to its end: it goes dark or is being unlocked. */
     settleDetails() {
-        this._roll?.finish();
+        for (const moving of [this._roll, this._row, this._card])
+            moving?.finish();
     }
 
     /** Keep the island as it is: once GNOME leaves the lock screen, it no longer hides what the user keeps off it. */
@@ -178,12 +179,13 @@ export class Scene {
         this._pill.add_child(this._dot);
         this._row = new IslandRow({
             host: this._pill, u: this._u, scale: this._scale, room: Math.min(300 * this._u, Main.layoutManager.primaryMonitor.width * 0.4),
-            speed: this._speed, language: this._island.language, dateInIsland: this._date === 'island', onFrame: () => this._render(),
+            speed: this._speed, language: this._island.language, dateInIsland: this._date === 'island',
+            mayMove: () => this._mayMove, onFrame: () => this._render(),
         });
         this._pill.add_child(this._row.actor);
         this._card = new MusicCard({
             host: this._pill, u: this._u, scale: this._scale, room: Main.layoutManager.primaryMonitor.width * 0.9,
-            speed: this._speed, accent: this._island.accent, onFrame: () => this._render(),
+            speed: this._speed, accent: this._island.accent, mayMove: () => this._mayMove, onFrame: () => this._render(),
         });
         this._pill.add_child(this._card.actor);
         this._pill.set({reactive: true, track_hover: true});
@@ -430,7 +432,7 @@ export class Scene {
         const u = this._u, pad = 12 * u, box = this._dialog._promptBox, open = this._open, card = this._card.progress;
         const [, , promptWidth, promptHeight] = box.get_preferred_size();
         const rect = M.islandRect({
-            source: this._island.rect, height: this._island.height, shrink, pulse,
+            source: this._island.rect, height: this._island.height, shrink, pulse: pulse + this._row.pulse / 2,
             row, rowWidth: this._row.width, card, cardSize: this._card.size, open, prompt: {width: promptWidth + 2 * pad, height: promptHeight + 2 * pad}, bounds: m,
         });
         box.set_position(Math.round((rect.width - promptWidth) / 2), Math.round(pad));
