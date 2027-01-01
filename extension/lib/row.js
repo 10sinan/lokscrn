@@ -1,13 +1,12 @@
 // The content of the closed island: badges on the left (notifications, low battery), then the
-// date, the playing song or the charger. Content changes have a timeline of their own: the scene's
-// must run to its end undisturbed, since GNOME waits for it.
+// date, the playing song or the charger.
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {fade, rowLayout, slots} from './content.js';
 import {easeOut, mix} from './motion.js';
-import {coverIcon, islandIcon, mediaButton, playIcon} from './parts.js';
+import {coverIcon, Glide, islandIcon, mediaButton, playIcon} from './parts.js';
 import {RoundedEffect} from './rounded.js';
 
 const CHANGE_MS = 320;
@@ -15,8 +14,8 @@ const SLOTS = ['news', 'low', 'date', 'music', 'power'];
 const DOT = 14;     // the dot in front of the date, with its gap
 
 export class IslandRow {
-    /** `u` is a 28th of the island's height, `room` the widest a song may be, both in pixels. */
-    constructor({u, scale, room, language, dateInIsland, onFrame}) {
+    /** `u` is a 28th of the island's height, `room` the widest a song may be, both in pixels; `host` an actor that is on screen all the time. */
+    constructor({host, u, scale, room, speed, language, dateInIsland, onFrame}) {
         this._u = u;
         this._scale = scale;
         this._room = room;
@@ -24,6 +23,7 @@ export class IslandRow {
         this._onFrame = onFrame;
         this._percent = n => (n / 100).toLocaleString(language ?? undefined, {style: 'percent', maximumFractionDigits: 0});
         this.actor = new Clutter.Actor({name: 'lokscrnRow'});
+        this._change = new Glide(host, speed);
         this._slots = {};
         for (const name of SLOTS) {
             this._slots[name] = new St.BoxLayout({name: `lokscrn-${name}`, style: `spacing: ${6 * u / scale}px;`, opacity: 0});
@@ -114,7 +114,7 @@ export class IslandRow {
 
     _glide(now) {
         const from = {...this._on}, before = {...this._widths};
-        this._stop();
+        this._change.stop();
         this._measure();
         const to = {...this._widths}, target = {...this._target};
         for (const name of SLOTS) {
@@ -128,28 +128,15 @@ export class IslandRow {
                 this._widths[name] = mix(before[name], to[name], p);
         };
         const same = Object.keys(target).every(k => from[k] === target[k]) && SLOTS.every(n => before[n] === to[n]);
-        if (now || same || !St.Settings.get().enable_animations) {
+        if (now || same) {
             step(1);
             this._onFrame();
             return;
         }
-        step(0);
-        this._timeline = new Clutter.Timeline({actor: this.actor, duration: CHANGE_MS * St.Settings.get().slow_down_factor});
-        this._timeline.connect('new-frame', t => {
-            step(easeOut(t.get_progress()));
+        this._change.run(CHANGE_MS, p => {
+            step(easeOut(p));
             this._onFrame();
         });
-        this._timeline.connect('completed', () => {
-            this._stop();
-            step(1);
-            this._onFrame();
-        });
-        this._timeline.start();
-    }
-
-    _stop() {
-        this._timeline?.stop();
-        this._timeline = null;
     }
 
     /** How far music has pushed the date out of the island, 0..1. */
@@ -195,7 +182,7 @@ export class IslandRow {
     }
 
     destroy() {
-        this._stop();
+        this._change.stop();
         this._toggle = null;
         this._onFrame = () => {};
     }

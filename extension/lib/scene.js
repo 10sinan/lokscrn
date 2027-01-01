@@ -161,13 +161,13 @@ export class Scene {
             this._dot.style = `background-color: ${this._island.accent};`;
         this._pill.add_child(this._dot);
         this._row = new IslandRow({
-            u: this._u, scale: this._scale, room: Math.min(300 * this._u, Main.layoutManager.primaryMonitor.width * 0.4),
-            language: this._island.language, dateInIsland: this._date === 'island', onFrame: () => this._render(),
+            host: this._pill, u: this._u, scale: this._scale, room: Math.min(300 * this._u, Main.layoutManager.primaryMonitor.width * 0.4),
+            speed: this._speed, language: this._island.language, dateInIsland: this._date === 'island', onFrame: () => this._render(),
         });
         this._pill.add_child(this._row.actor);
         this._card = new MusicCard({
-            u: this._u, scale: this._scale, room: Main.layoutManager.primaryMonitor.width * 0.9,
-            accent: this._island.accent, onFrame: () => this._render(),
+            host: this._pill, u: this._u, scale: this._scale, room: Main.layoutManager.primaryMonitor.width * 0.9,
+            speed: this._speed, accent: this._island.accent, onFrame: () => this._render(),
         });
         this._pill.add_child(this._card.actor);
         this._pill.set({reactive: true, track_hover: true});

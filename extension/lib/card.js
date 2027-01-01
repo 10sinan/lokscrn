@@ -1,5 +1,4 @@
 // The music card: what the island opens into while the pointer is on it and a song is shown.
-// It has a timeline of its own: the scene's must run to its end undisturbed, since GNOME waits for it.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
@@ -7,7 +6,7 @@ import St from 'gi://St';
 
 import {fade, progress} from './content.js';
 import {easeInOut, mix} from './motion.js';
-import {coverIcon, islandIcon, mediaButton, playIcon} from './parts.js';
+import {coverIcon, Glide, islandIcon, mediaButton, playIcon} from './parts.js';
 import {RoundedEffect} from './rounded.js';
 
 const OPEN_MS = 280;
@@ -19,8 +18,8 @@ const WIDTH = 320, HEIGHT = 124, PAD = 14, COVER = 48, TIME = 48;
 const LINE = {y: 78, height: 3}, BUTTONS = {y: 90, width: 38, height: 26, step: 46};
 
 export class MusicCard {
-    /** `room` is the widest it may be, in pixels. */
-    constructor({u, scale, room, accent, onFrame}) {
+    /** `room` is the widest it may be, in pixels; `host` an actor that is on screen all the time. */
+    constructor({host, u, scale, room, speed, accent, onFrame}) {
         this._u = u;
         this._onFrame = onFrame;
         this._room = room;
@@ -30,6 +29,7 @@ export class MusicCard {
         this._music = this._position = null;
 
         this.actor = new Clutter.Actor({name: 'lokscrnCard', reactive: true, visible: false});
+        this._opening = new Glide(host, speed);
         // a click that misses a button must not open the password field
         this.actor.add_action(new Clutter.ClickGesture());
 
@@ -147,7 +147,7 @@ export class MusicCard {
 
     /** From now on only `progress` changes, set from outside: the screen is being unlocked. */
     freeze() {
-        this._stop();
+        this._opening.stop();
         this._betweenId = this._cancel(this._betweenId);
         this._askId = this._cancel(this._askId);
         this._wanted = false;
@@ -239,28 +239,11 @@ export class MusicCard {
     }
 
     _glide(to) {
-        this._stop();
         const from = this.progress;
-        const step = p => {
-            this.progress = mix(from, to, p);
+        this._opening.run(from === to ? 0 : OPEN_MS, p => {
+            this.progress = mix(from, to, easeInOut(p));
             this._onFrame();
-        };
-        if (from === to || !St.Settings.get().enable_animations) {
-            step(1);
-            return;
-        }
-        this._timeline = new Clutter.Timeline({actor: this.actor.get_parent(), duration: OPEN_MS * St.Settings.get().slow_down_factor});
-        this._timeline.connect('new-frame', t => step(easeInOut(t.get_progress())));
-        this._timeline.connect('completed', () => {
-            this._stop();
-            step(1);
         });
-        this._timeline.start();
-    }
-
-    _stop() {
-        this._timeline?.stop();
-        this._timeline = null;
     }
 
     // ---- timers ----
