@@ -94,7 +94,13 @@ export class Cover {
         if (url === this._url)
             return;
         this._url = url;
-        this._stopWaiting();
+        animate &&= this.actor.mapped;      // nobody sees it, and without being seen it does not load
+        if (this._waiting) {                // has not been seen yet and never will be
+            const {icon} = this._waiting;
+            this._stopWaiting();
+            this._icons = this._icons.filter(other => other !== icon);
+            icon.destroy();
+        }
         if (!animate || this._icons.length >= MAX_COVERS)
             this.finish();
         if (!animate) {
@@ -102,27 +108,31 @@ export class Cover {
             return;
         }
         // an icon of its own, below which the old one stays until it is there
-        const old = this._icons.map(icon => [icon, icon.opacity]), icon = this._make();
+        const icon = this._make();
         icon.gicon = coverIcon(url);
         this._icons.push(icon);
         icon.opacity = 0;
         this.actor.add_child(icon);
-        this._start = () => this._glide.run(SONG_MS, p => {
-            icon.opacity = 255 * p;
-            for (const [below, seen] of old)
-                below.opacity = seen * (url ? 1 : 1 - p);       // nothing may show through a mere symbol
-            if (p >= 1) {
-                old.forEach(([below]) => below.destroy());
-                this._icons = [icon];
-            }
-        });
+        this._start = () => {
+            // only now: the cover before may have finished its own way in the meantime
+            const old = this._icons.slice(0, this._icons.indexOf(icon)).map(below => [below, below.opacity]);
+            this._glide.run(SONG_MS, p => {
+                icon.opacity = 255 * p;
+                for (const [below, seen] of old)
+                    below.opacity = seen * (url ? 1 : 1 - p);       // nothing may show through a mere symbol
+                if (p >= 1) {
+                    old.forEach(([below]) => below.destroy());
+                    this._icons = this._icons.slice(this._icons.indexOf(icon));     // one that waits stays
+                }
+            });
+        };
         const picture = icon.get_first_child();
         if (picture?.content) {     // it has none before it is loaded
             this._go();
             return;
         }
         this._waiting = {
-            picture, loaded: picture?.connect('notify::content', () => this._go()),
+            icon, picture, loaded: picture?.connect('notify::content', () => this._go()),
             late: GLib.timeout_add(GLib.PRIORITY_DEFAULT, LOAD_MS, () => {
                 this._waiting.late = 0;
                 this._go();
