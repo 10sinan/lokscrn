@@ -39,6 +39,8 @@ export default class LokscrnPreferences extends ExtensionPreferences {
         page.add(look);
         look.add(this._slider(settings, 'blur-strength', _('Blur strength'), 50, 100));
         look.add(this._slider(settings, 'animation-speed', _('Animation speed (%)'), 50, 200));
+        look.add(this._switch(settings, 'ambient-light', _('Light from the music'),
+            _('The colour of the cover spreads over the blurred desktop')));
         look.add(this._switch(settings, 'follow-damla', _('Match Damla'),
             _('Use the colours and the language of the Damla extension, if it is on')));
     }
