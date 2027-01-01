@@ -12,6 +12,7 @@ import {formatDateWithCFormatString} from 'resource:///org/gnome/shell/misc/date
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {MusicCard} from './card.js';
+import {DigitRoll} from './digits.js';
 import * as M from './motion.js';
 import {RevealEffect} from './reveal.js';
 import {IslandRow} from './row.js';
@@ -73,7 +74,7 @@ export class Scene {
         this._hideStock();
         this._wall = new GnomeDesktop.WallClock({time_only: true});
         this._wallId = this._wall.connect('notify::clock', () => {
-            this._updateTime();
+            this._updateTime(this._mayMove);
             this._render();
         });
         this._updateTime();
@@ -101,8 +102,22 @@ export class Scene {
         }
     }
 
+    /** Small changes move only on a screen that rests and that somebody may be looking at. */
+    get _mayMove() {
+        const shield = Main.screenShield;
+        return this._state.clock === 1 && !this._timeline && !this._frozen &&
+            !shield._shortLightbox.visible && !shield._longLightbox.visible;
+    }
+
+    /** Whatever moves while the screen stays locked jumps to its end: it goes dark or is being unlocked. */
+    settleDetails() {
+        this._roll?.finish();
+    }
+
     /** Keep the island as it is: once GNOME leaves the lock screen, it no longer hides what the user keeps off it. */
     freeze() {
+        this._frozen = true;
+        this.settleDetails();
         this._waitCard(0);
         this._card?.freeze();
         this._dropStatus();
@@ -145,6 +160,7 @@ export class Scene {
             this._root.add_child(label);
             return label;
         });
+        this._roll = new DigitRoll({host: this._root, size: this._size, speed: this._speed, onFrame: () => this._render()});
         // also for a date in the island: it moves here when music takes its place
         const share = this._date === 'beside' ? 0.288 : 0.256;
         this._dateLabel = new St.Label({style_class: 'lokscrn-date', style: `font-size: ${px * share}px;`, opacity: 0});
@@ -368,7 +384,9 @@ export class Scene {
         };
     }
 
-    _updateTime() {
+    _updateTime(animate = false) {
+        this._roll.finish();
+        const before = this._parts.map(part => part.text), widths = this._sizes?.map(s => s[0]);
         M.splitTime(this._wall.clock).forEach((text, i) => (this._parts[i].text = text));
         const {full, day, weekday} = this._dateTexts(new Date());
         this._row.setDate(full);
@@ -376,6 +394,13 @@ export class Scene {
         const natural = a => a.get_preferred_size().slice(2);
         this._sizes = this._parts.map(natural);
         this._dateSize = natural(this._dateLabel);
+        this._widthsBefore = null;
+        if (animate && before[1] && before[1] === this._parts[1].text && before.some((text, i) => text !== this._parts[i].text)) {
+            this._widthsBefore = widths;
+            this._roll.start([0, 2].map(i => ({
+                label: this._parts[i], before: before[i], widthBefore: widths[i], width: this._sizes[i][0],
+            })));
+        }
     }
 
     _render() {
@@ -437,7 +462,7 @@ export class Scene {
         const beside = this._date === 'beside' ? date : 0;
         const small = from ? from.height / this._sizes[1][1] : 14 * u / size;
         const layout = M.clockLayout({
-            size, widths: this._sizes.map(s => s[0]), stack: this._stack, progress: clock,
+            size, widths: this._sizes.map((s, i) => M.mix(this._widthsBefore?.[i] ?? s[0], s[0], M.easeInOut(this._roll.done))), stack: this._stack, progress: clock,
             center: {x: m.x + m.width / 2, y: m.y + m.height / 2},
             start: {
                 x: from ? from.x + from.width / 2 : this._centerX(),
@@ -452,6 +477,7 @@ export class Scene {
             label.set_scale(p.scale, p.scale);
             label.opacity = 255 * p.opacity;
         });
+        this._roll.place();
         const [w, h] = this._dateSize, there = date * (this._date === 'island' ? this._row.below : 1), away = 1 - there;
         if (this._date === 'beside')
             this._dateLabel.set_position(Math.round(layout.right + layout.gap - away * size * 0.5), Math.round(m.y + m.height / 2 - h / 2));
@@ -587,6 +613,7 @@ export class Scene {
      */
     unlock(done, onFrame) {
         this._settle();
+        this.settleDetails();
         this._waitCard(0);
         this._card.freeze();
         this._whenSettled(onFrame, () => {
@@ -611,6 +638,7 @@ export class Scene {
         this._stop();
         this._dropStatus();
         this._waitCard(0);
+        this._roll?.stop();
         this._card?.destroy();
         this._row?.destroy();
         if (this._laterId)

@@ -104,3 +104,23 @@ test('the music card: from the row to the card to the password field, on the mon
     const bounds = {x: 0, y: 0, width: 1000, height: 1080};
     assert.equal(at({card: 1, bounds}).x, 680);
 });
+test('a new minute: only the digits that changed roll', () => {
+    assert.equal(M.changedDigits('38', '38'), null);
+    assert.deepEqual(M.changedDigits('38', '39'), {from: 1, to: 2});
+    assert.deepEqual(M.changedDigits('39', '40'), {from: 0, to: 2});
+    assert.deepEqual(M.changedDigits('10', '20'), {from: 0, to: 1});      // another time zone
+    assert.deepEqual(M.changedDigits('٣٨', '٣٩'), {from: 1, to: 2});
+});
+test('a new minute: from 9 to 10 everything rolls', () => {
+    assert.deepEqual(M.changedDigits('9', '10'), {from: 0, to: 2});
+    assert.deepEqual(M.changedDigits('12', '1'), {from: 0, to: 2});
+});
+test('rolling: the old one leaves upwards, the new one comes from below and ends in place', () => {
+    assert.deepEqual(M.rollFrame(0), {out: {y: 0, opacity: 1}, in: {y: 1, opacity: 0}});
+    assert.deepEqual(M.rollFrame(1), {out: {y: -1, opacity: 0}, in: {y: 0, opacity: 1}});
+    for (let p = 0.05; p < 1; p += 0.05) {
+        const f = M.rollFrame(p);
+        assert.ok(f.out.y <= 0 && f.in.y >= 0);
+        assert.ok(f.out.opacity + f.in.opacity <= 1.2, `too much of both at ${p}`);
+    }
+});

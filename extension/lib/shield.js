@@ -128,7 +128,10 @@ export class ShieldHooks {
         // GNOME turns the screen black 0.3 s after locking by hand: wait for inactivity
         this._wrap(shield, '_activateFade', fade => (lightbox, time) => {
             const original = (...args) => {
-                this._try(() => this._scene?.closeCard());      // nobody looks at it in the dark
+                this._try(() => {       // nobody looks at it in the dark
+                    this._scene?.closeCard();
+                    this._scene?.settleDetails();
+                });
                 fade(...args);
             };
             // before sleep GNOME's own fade is kept: it holds sleep back until it is on screen

@@ -48,3 +48,8 @@ CARD="$SCENE._card"
 card(){ echo "($CARD.progress===$1&&$CARD.actor.visible===($1===1))"; }      # card 1: open, card 0: closed
 set_lokscrn(){ gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/lokscrn@10sinan.github.io/schemas" set org.gnome.shell.extensions.lokscrn "$@"; sleep .2; }
 calm(){ lock "${1:-2}"; keys '~' .8; }     # locked, with the password field closed again
+# the clock shows what we say: tick 9:59. Put it back with real_time before the scene goes away
+fake_time(){ js "const s=$SCENE;globalThis.WALL=s._wall;s._wall={clock:'$1',disconnect(){},run_dispose(){}};s._updateTime();s._render();globalThis.tick=t=>{s._wall.clock=t;s._updateTime(s._mayMove);s._render()};1"; }
+real_time(){ js "if($SCENE)$SCENE._wall=WALL;1"; }
+awake(){ js "MS.notify_absolute_motion(GLib.get_monotonic_time(),300+Math.random()*50,700);1"; sleep .4; }      # needs mouse; in the dark nothing moves
+slowly(){ js "imports.gi.St.Settings.get().slow_down_factor=$1;1"; }      # everything takes this many times as long
