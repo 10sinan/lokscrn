@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Light from the music:** the main colour of the cover spreads out of the island and tints the whole blurred desktop. The next song's colour spreads over it. The picture behind the clock does not get brighter, and with a grey cover or without music nothing changes.
+- **Live password:** what you type drops into the field. A wrong password falls out of the island on both sides, the right one becomes a check mark. Unlocking takes no longer, and the island does not grow while you type.
+- Each has a switch in the settings.
+
 ## 0.4.0
 
 - **What changes while the screen is locked no longer jumps.** A new minute: only the digits that changed move. The next song: cover and title make way for the new ones. A new notification: the island pulses once and the number rolls. The pause button and, when you seek, the line of the song move too.

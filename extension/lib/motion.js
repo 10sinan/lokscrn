@@ -143,3 +143,43 @@ export function rollFrame(p) {
 export function withoutWeekday(format) {
     return format.replace('%A', '').replace(/^[\s,،、]+|[\s,،、]+$/g, '');
 }
+
+// The password dots: one falls into the field, they all fall out of it, or run together into a check mark
+export const DROP_MS = 260, SCATTER_MS = 600, MERGE_MS = 300;
+
+/** A new dot: `y` is -1 where it starts and 0 in place, which it passes a little before it rests. */
+export const dropFrame = p => ({y: spring(p, 0.5) - 1, opacity: clamp(p * 3)});
+
+/**
+ * Wrong password. The dot flies sideways by `dx` first and falls by `fall` afterwards, so that it is
+ * beside the island, not across GNOME's message, by the time it is as low as that.
+ */
+export function scatterFrame(p, {dx, fall, hop}) {
+    p = clamp(p);
+    return {x: dx * easeOut(p * 1.8), y: fall * p * p - hop * 4 * p * (1 - p), opacity: 1 - clamp(p * 2 - 1)};
+}
+
+/** Right password: the dots gather and give way to the check mark, which grows into place. */
+export function checkFrame(p) {
+    return {
+        gather: easeInOut(p / 0.55),
+        dots: 1 - clamp((p - 0.3) / 0.25),
+        check: clamp((p - 0.35) / 0.25),
+        scale: 0.4 + 0.6 * spring((p - 0.35) / 0.65, 0.55),
+    };
+}
+
+/** How much of the check mark is there while unlocking; `left` is how much of the blur is. */
+export const checkLeft = left => clamp((left - 0.2) / 0.25);
+
+/** And how much of the island's own content may be back: only once the check mark is gone. */
+export const afterCheck = left => clamp((0.2 - left) / 0.15);
+
+/**
+ * Which of `count` equally wide characters are inside a field `width` wide, as [first, end), when
+ * the text starts at `x0`: a long password is scrolled, and what is out of sight stays so.
+ */
+export function visibleDots(x0, advance, count, width) {
+    const first = Math.max(0, Math.ceil(-x0 / advance - 0.5));
+    return [first, Math.max(first, Math.min(count, Math.floor((width - x0) / advance - 0.5) + 1))];
+}
