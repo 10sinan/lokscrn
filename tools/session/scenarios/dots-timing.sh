@@ -2,7 +2,7 @@
 # wrong password's dots are still gone quickly.
 mouse
 TIMED='const {GLib}=imports.gi;globalThis.T=0;const t0=GLib.get_monotonic_time();press(imports.gi.Clutter.KEY_Return);GLib.timeout_add(0,5,()=>{const has=a=>a.name==="lokscrnScene"||a.get_children().some(has);if(Main.screenShield.locked||has(Main.screenShield.actor))return true;T=Math.round((GLib.get_monotonic_time()-t0)/1000);return false});1'
-ms(){ lock 1.8; keys 'right' .7; js "$TIMED"; sleep 2; ev T | grep -oE '[0-9]+' | head -1; }
+ms(){ lock 1.8; keys 'right' .7; js "$TIMED"; for _ in 1 2 3 4; do sleep 1; T=$(ev T | grep -oE '[0-9]+' | head -1); [ "$T" != 0 ] && break; done; echo "$T"; }
 ON="$(ms) $(ms)"; set_lokscrn live-password false; OFF="$(ms) $(ms)"; set_lokscrn live-password true
 best(){ printf '%s\n' "$@" | sort -n | head -1; }
 A=$(best $ON); B=$(best $OFF)

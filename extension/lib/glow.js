@@ -25,7 +25,7 @@ uniform vec2 area;      // actor size, px
 uniform vec2 center;    // of the island, px
 uniform float radius;   // px, how far the new colour has come
 uniform float soft;     // px, width of its edge
-uniform vec2 hue;       // of the old colour, and the way from there to the new one, 1 is all around
+uniform vec2 hue;       // of the old and the new colour, 1 is all around
 uniform vec2 strength;  // of the old and the new colour, 0: none
 uniform vec2 light;     // px, how far the light around the island reaches to the side and down
 
@@ -43,9 +43,8 @@ vec3 toned(float h, float Y) {
     return top > 1.0 ? Y + (c - Y) * (1.0 - Y) / (top - Y) : c;
 }
 `;
-// In linear light, where the luminance that counts for contrast can be kept exactly. At the edge the hue
-// turns from the old colour to the new one, as a mixture of the two would be grey in between; and no
-// more colourful than those two, or the hues on the way would glare.
+// In linear light, where the luminance that counts for contrast can be kept exactly. At the edge the two
+// colours are mixed: turning the hue from one to the other would draw a ring in a third colour.
 const SRC = `
 vec2 px = cogl_tex_coord_in[0].st * area;
 float there = 1.0 - smoothstep(radius - soft, radius, distance(px, center));
@@ -53,13 +52,11 @@ float much = mix(strength.x, strength.y, there);
 
 vec3 plain = pow(cogl_color_out.rgb, vec3(2.2));
 float Y = dot(plain, LUMINANCE);
-vec3 tinted = toned(hue.x + hue.y * there, Y);
-float chroma = mix(distance(toned(hue.x, Y), vec3(Y)), distance(toned(hue.x + hue.y, Y), vec3(Y)), there);
-tinted = Y + (tinted - Y) * min(1.0, chroma / max(distance(tinted, vec3(Y)), 0.00001));
+vec3 tinted = mix(toned(hue.x, Y), toned(hue.y, Y), there);
 vec3 result = pow(mix(plain, tinted, 0.7 * much), vec3(1.0 / 2.2));
 
 // a little light around the island, gone before it reaches the clock
-vec3 color = pure(hue.x + hue.y * there);
+vec3 color = mix(pure(hue.x), pure(hue.y), there);
 float glow = 0.22 * much * (1.0 - smoothstep(0.0, 1.0, length((px - center) / light))) * cogl_color_out.a;
 result = 1.0 - (1.0 - result) * (1.0 - color * glow);
 // grain, or the soft edges would show as rings
@@ -267,7 +264,7 @@ export class Glow {
         }
         // one without colour takes the other's hue: then only the strength changes
         const from = under.strength ? under.hue : over.hue, to = over.strength ? over.hue : under.hue;
-        this._effect.setUniform('hue', from, (to - from + 1.5) % 1 - 0.5);     // the short way round
+        this._effect.setUniform('hue', from, to);
         this._effect.setUniform('strength', under.strength, over.strength);
         this._effect.setUniform('radius', this._radius);
     }

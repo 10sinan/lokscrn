@@ -11,7 +11,7 @@ expect_js "only a few drop at once" 'const n=Math.max(...S.map(s=>s.moving));n>0
 expect_js "a long password: only what is inside the field" "$LIVE._dots.size<25&&$PLACED"
 expect_js "the island keeps its width while typing" 'S.length>5&&S.every(s=>s.w===W)?true:JSON.stringify([W,...new Set(S.map(s=>s.w))])'
 sleep .3; js 'S.length=0;1'; keys 'k' .5; expect_js "past the edge of the field they drop in too" 'S.some(s=>s.up>0)'
-sleep .3; js 'S.length=0;1'; sleep 1; check "nothing is drawn while nothing changes" "$(ev S.length)" "(true, '0')"
+fake_time 9:41; sleep .5; js 'S.length=0;1'; sleep 1; check "nothing is drawn while nothing changes" "$(ev S.length)" "(true, '0')"; real_time
 key Home; expect_js "scrolled to the start" "$LIVE._dots.has(0)&&$PLACED"; key End
 expect_js "and to the end" "$LIVE._dots.has(308)&&$PLACED"
 js "$FIELD_.clutter_text.set_selection(0,-1);1"; sleep .4; ours "a selection keeps our dots" true; shot selection
