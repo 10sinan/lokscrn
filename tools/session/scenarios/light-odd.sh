@@ -5,14 +5,15 @@ art(){ media song Quirk "file://$W/$1.png"; }
 # the next look at a cover's colour takes this many ms longer
 late(){ js "const g=$GLOW,read=g._read;g._read=(p,c)=>GLib.timeout_add(0,$1,()=>{g._read=read;if(g._probe===p)g._read(p,c);return false});1"; }
 hue="Math.round($GLOW._under.hue*360)"
-# HELD: a colour waited for the lock; EARLY: something showed before the end; OVER: the colours that spread
+# LATE: one more colour, sent when the clock has arrived but locking has not ended; HELD: a colour waited for the lock; EARLY: something showed before the end; OVER: the colours that spread
 # ODD: the picture took a colour that had not spread over it; SPREAD: frames of spreading
-js "globalThis.HELD=0,globalThis.EARLY=0,globalThis.SPREAD=0,globalThis.OVER=[],globalThis.ODD=0;let g,u,o;GLib.timeout_add(0,8,()=>{const s=$SCENE;if(!s?._glow)return true;
-if(s._state.clock<1){if(s._glow._next)HELD++;if(s._glow._effect)EARLY++}
+js "globalThis.LATE=0,globalThis.HELD=0,globalThis.EARLY=0,globalThis.SPREAD=0,globalThis.OVER=[],globalThis.ODD=0;let g,u,o;GLib.timeout_add(0,8,()=>{const s=$SCENE;if(!s?._glow)return true;
+if(s._timeline&&s._state.clock===1&&!LATE){LATE=1;s._glow._load('file://$W/green.png')}
+if(s._state.clock!==1||s._timeline){if(s._glow._next)HELD++;if(s._glow._effect)EARLY++}
 if(g===s._glow){if(s._glow._under!==u&&s._glow._under!==o)ODD++;if(s._glow._over&&s._glow._over!==o)OVER.push(Math.round(s._glow._over.hue*360))}
 if(s._glow._glide.running)SPREAD++;g=s._glow;u=g._under;o=g._over;return true});1"
 slowly 1.5; lock 4.4
-expect_js "a colour that comes while locking waits, then spreads" "HELD>0&&EARLY===0&&SPREAD>9&&!!$GLOW._effect&&$hue===15?true:[HELD,EARLY,SPREAD]"
+expect_js "a colour that comes while locking waits, then spreads" "LATE===1&&HELD>0&&EARLY===0&&SPREAD>9&&!!$GLOW._effect&&$hue===133?true:[LATE,HELD,EARLY,SPREAD,$hue]"
 keys '~' .5; awake; slowly 3; js "OVER.length=0;ODD=0;1"; art blue; sleep .6; art green; sleep .3; art purple; sleep .3
 expect_js "skipping: one spreads, the latest one waits" "$GLOW._glide.running&&Math.round($GLOW._next.hue*360)===276"
 sleep 5.6; awake; expect_js "only those two were spread, none jumped" "OVER.join()==='217,276'&&ODD===0&&$hue===276&&$RESTS?true:[OVER,ODD,$hue]"
