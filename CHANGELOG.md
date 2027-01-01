@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Point at the playing song and the island opens into a small card:** cover, title and artist, how far the song is, and buttons for the previous and the next song. It closes when the pointer leaves, a key is pressed or the screen goes dark.
 - A click on the open card does not open the password field. A click anywhere else and every key still do.
