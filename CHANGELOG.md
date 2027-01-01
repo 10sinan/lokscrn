@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **What changes while the screen is locked no longer jumps.** A new minute: only the digits that changed move. The next song: cover and title make way for the new ones. A new notification: the island pulses once and the number rolls. The pause button and, when you seek, the line of the song move too.
 - *Animation speed* now also counts for what moves inside the island and for the music card.

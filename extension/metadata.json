@@ -3,7 +3,7 @@
   "name": "Lokscrn",
   "description": "Replaces the lock screen look: the desktop blurs in place, and the clock flies out of the top island to the centre. Locking and password checks stay GNOME's own.",
   "url": "https://github.com/10sinan/lokscrn",
-  "version-name": "0.3.0",
+  "version-name": "0.4.0",
   "shell-version": ["50"],
   "session-modes": ["user", "unlock-dialog"],
   "gettext-domain": "lokscrn",
