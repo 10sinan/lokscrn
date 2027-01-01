@@ -220,7 +220,7 @@ export class LiveDots {
 
     /** GNOME has cleared the field just before: what was in it falls, beside the island and gone. */
     _scatter() {
-        const held = this._held;
+        const held = this._held?.sort((a, b) => a.x - b.x);
         this._held = null;
         if (!held)          // for instance a finger that was not recognized: the field keeps its text
             return;
@@ -232,16 +232,18 @@ export class LiveDots {
         const u = this._u, layer = this._layer, pill = this._pill;
         const fall = this._fall = new Clutter.Actor({name: 'lokscrnFall'});
         this._root.add_child(fall);
-        const paths = held.map(dot => {
+        const paths = held.map((dot, i) => {
             const x = pill.x + layer.x + dot.x, y = pill.y + layer.y + dot.y;
             const fromMiddle = x + dot.width / 2 - (pill.x + pill.width / 2);
-            const beside = pill.width / 2 - Math.abs(fromMiddle) + (8 + Math.random() * 50) * u;
+            // one half to each side, also when a short password is all on the left of the field
+            const side = i < held.length / 2 ? -1 : 1;
+            const beside = pill.width / 2 - side * fromMiddle + (8 + Math.random() * 90) * u;
             layer.remove_child(dot);
             fall.add_child(dot);
             dot.set_position(x, y);
             return {
                 dot, x, y, path: {
-                    dx: (fromMiddle < 0 ? -1 : 1) * beside,
+                    dx: side * beside,
                     fall: (130 + Math.random() * 60) * u, hop: (10 + Math.random() * 16) * u,
                 },
             };
