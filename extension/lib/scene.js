@@ -14,6 +14,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {MusicCard} from './card.js';
 import {DigitRoll} from './digits.js';
 import {LiveDots} from './dots.js';
+import {Glow} from './glow.js';
 import * as M from './motion.js';
 import {RevealEffect} from './reveal.js';
 import {IslandRow} from './row.js';
@@ -79,6 +80,7 @@ export class Scene {
             this._render();
         });
         this._updateTime();
+        this._buildGlow(stage);
         this._takePrompt();
         this._watchStatus();
         this._render();
@@ -92,6 +94,7 @@ export class Scene {
                 return;
             this._row.update(status, this._state.row === 0);
             this._card.update(status);
+            this._glow?.follow(status.music, status.between);
         };
         try {
             // GNOME empties its box while the dialog goes away, when half of our actors are gone already
@@ -105,14 +108,20 @@ export class Scene {
 
     /** Small changes move only on a screen that rests and that somebody may be looking at. */
     get _mayMove() {
+        return this._when === 'move';
+    }
+
+    /** 'move', 'now' (nobody would see it move) or 'later' (locking or unlocking is under way). */
+    get _when() {
         const shield = Main.screenShield;
-        return St.Settings.get().enable_animations && this._state.clock === 1 && !this._timeline && !this._frozen &&
-            !shield._shortLightbox.visible && !shield._longLightbox.visible;
+        if (!St.Settings.get().enable_animations || this._frozen || shield._shortLightbox.visible || shield._longLightbox.visible)
+            return 'now';
+        return this._state.clock === 1 && !this._timeline ? 'move' : 'later';
     }
 
     /** Whatever moves while the screen stays locked jumps to its end: it goes dark or is being unlocked. */
     settleDetails() {
-        for (const moving of [this._roll, this._row, this._card, this._live])
+        for (const moving of [this._roll, this._row, this._card, this._glow, this._live])
             moving?.finish();
     }
 
@@ -122,6 +131,7 @@ export class Scene {
         this.settleDetails();
         this._waitCard(0);
         this._card?.freeze();
+        this._glow?.freeze();
         this._dropStatus();
     }
 
@@ -143,9 +153,29 @@ export class Scene {
             radius: Math.round(this._blur * 1.2 * Main.layoutManager.primaryMonitor.height / 1080),
             mode: Shell.BlurMode.ACTOR,
         }));
-        this._cover.add_child(blurred);
+        this._tinted = new Clutter.Actor(stage);       // the light from the music goes here, below the mask
+        this._tinted.add_child(blurred);
+        this._cover.add_child(this._tinted);
         this._backdrop.add_child(this._cover);
         this._picture.desktop = null;
+    }
+
+    /** Only over a picture of the desktop; the lock screen works just the same without. */
+    _buildGlow(stage) {
+        if (!this._tinted || !this._settings.get_boolean('ambient-light'))
+            return;
+        try {
+            const m = Main.layoutManager.primaryMonitor, {rect} = this._island;
+            const y = rect.y + rect.height / 2;
+            const clockTop = m.y + m.height / 2 - 0.4 * this._size * this._stack - this._sizes[0][1] / 2;
+            this._glow = new Glow({
+                picture: this._tinted, area: stage, center: {x: this._centerX(), y}, reach: this._reach, soft: this._soft,
+                light: {x: m.width * 0.32, y: Math.max(1, clockTop - y)}, host: this._root, speed: this._speed,
+                when: () => this._when,
+            });
+        } catch (e) {
+            logError(e, '[lokscrn] no light from the music');
+        }
     }
 
     _centerX() {
@@ -599,6 +629,8 @@ export class Scene {
             if (p >= 1)
                 this._settle();
             this._render();
+            if (p >= 1)
+                this._glow?.ready();
         }, done);
     }
 
@@ -608,6 +640,7 @@ export class Scene {
         this._state = M.lockFrame(M.LOCK_MS, this._date);
         this._settle();
         this._render();
+        this._glow?.appear();
     }
 
     _settle() {
@@ -668,6 +701,7 @@ export class Scene {
         this._dropStatus();
         this._waitCard(0);
         this._roll?.stop();
+        this._glow?.stop();
         this._card?.destroy();
         this._row?.destroy();
         this._live?.stop();
@@ -680,6 +714,7 @@ export class Scene {
         this._wallId = 0;
         this._wall?.run_dispose();
         this._wall = this._root = this._backdrop = this._cover = this._sharp = this._face = this._still = this._mask = null;
+        this._tinted = this._glow = null;
     }
 
     /** Give GNOME's own lock screen back (error, or the extension was turned off while locked). */

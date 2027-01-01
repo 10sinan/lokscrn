@@ -39,6 +39,39 @@ export function batteryView({present, state, percent}) {
     };
 }
 
+/**
+ * The strongest hue of a picture's pixels, 0..1 around the colour circle; null for one without colour.
+ * Dark and greyish pixels do not count, the others by how clear and bright they are.
+ */
+export function mainColour(bytes, width, height, stride, channels) {
+    const weights = Array(24).fill(0), hues = Array(24).fill(0);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const i = y * stride + x * channels;
+            const r = bytes[i] / 255, g = bytes[i + 1] / 255, b = bytes[i + 2] / 255;
+            const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+            if (max < 0.15 || d / max < 0.25)
+                continue;
+            const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            const bin = Math.floor(h * 4) % 24;
+            weights[bin] += d * max;
+            hues[bin] += h * d * max;
+        }
+    }
+    if (weights.reduce((a, b) => a + b) < width * height * 0.02)
+        return null;
+    // with the neighbours on both sides, or a hue on the border between two would count half
+    const around = i => [23, 0, 1].map(step => (i + step) % 24);
+    const strength = weights.map((_w, i) => around(i).reduce((sum, bin) => sum + weights[bin], 0));
+    const best = strength.indexOf(Math.max(...strength));
+    let hue = 0;
+    for (const bin of around(best)) {
+        if (weights[bin])       // each measured from the best one: 5.9 and 0.1 are close
+            hue += weights[bin] * (((hues[bin] / weights[bin] - best / 4 + 9) % 6) - 3);
+    }
+    return ((best / 4 + hue / strength[best] + 6) % 6) / 6;
+}
+
 /** True when the charger has just been plugged in or pulled out. */
 export function chargerMoved(before, now) {
     return !!before && !!now && before.plugged !== now.plugged;

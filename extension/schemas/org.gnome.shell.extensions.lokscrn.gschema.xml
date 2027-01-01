@@ -20,6 +20,9 @@
     <key name="animation-speed" type="i">
       <range min="50" max="200"/><default>100</default><summary>Animation speed in percent</summary>
     </key>
+    <key name="ambient-light" type="b">
+      <default>true</default><summary>The colour of the song's cover lights up the blurred desktop</summary>
+    </key>
     <key name="live-password" type="b">
       <default>true</default><summary>Password dots that drop in, fall when wrong and turn into a check mark when right</summary>
     </key>

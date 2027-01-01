@@ -51,3 +51,27 @@ test('progress: only when both numbers make sense', () => {
     for (const position of [NaN, Infinity, undefined, null]) assert.equal(C.progress(position, 200e6), null);
     assert.equal(C.progress(1, 9223372036854775807), null);         // "endless", as some radio streams put it
 });
+// a picture as rows of RGB pixels, from [colour, how many]
+const picture = (...parts) => {
+    const pixels = parts.flatMap(([rgb, n]) => Array(n).fill(rgb));
+    return [Uint8Array.from(pixels.flat()), pixels.length, 1, pixels.length * 3, 3];
+};
+const near = (hue, degrees) => assert.ok(hue !== null && Math.abs((hue * 360 - degrees + 540) % 360 - 180) < 8, `${hue && hue * 360}, not ${degrees}`);
+test('cover colour: grey, black and white give none', () => {
+    for (const rgb of [[128, 128, 128], [0, 0, 0], [255, 255, 255], [30, 5, 5], [240, 232, 215]])
+        assert.equal(C.mainColour(...picture([rgb, 100])), null, `${rgb}`);
+});
+test('cover colour: the strongest hue wins', () => {
+    near(C.mainColour(...picture([[230, 40, 40], 30], [[40, 80, 230], 70])), 227);
+    near(C.mainColour(...picture([[250, 220, 30], 60], [[40, 60, 90], 40])), 52);
+    // a red that lies on both sides of 0 degrees counts as one
+    near(C.mainColour(...picture([[220, 30, 50], 30], [[220, 50, 30], 30], [[30, 200, 60], 40])), 0);
+});
+test('cover colour: a small accent on a dark cover counts, a speck does not', () => {
+    near(C.mainColour(...picture([[20, 20, 22], 95], [[240, 120, 30], 5])), 26);
+    assert.equal(C.mainColour(...picture([[20, 20, 22], 995], [[240, 120, 30], 5])), null);
+});
+test('cover colour: four channels and padded rows', () => {
+    const bytes = Uint8Array.from([0, 200, 0, 255, 0, 200, 0, 255, 9, 9, 0, 200, 0, 255, 0, 200, 0, 255, 9, 9]);
+    near(C.mainColour(bytes, 2, 2, 10, 4), 120);
+});
