@@ -53,8 +53,26 @@ fake_time(){ js "const s=$SCENE;globalThis.WALL=s._wall;s._wall={clock:'$1',disc
 real_time(){ js "if($SCENE)$SCENE._wall=WALL;1"; }
 awake(){ js "MS.notify_absolute_motion(GLib.get_monotonic_time(),300+Math.random()*50,700);1"; sleep .4; }      # needs mouse; in the dark nothing moves
 # small changes: STILL is true while none of them moves; watch counts how often one did, in MOVED (needs mouse)
-STILL="[...$SCENE._row._details,...$SCENE._card._details,$SCENE._roll].every(d=>!(d._glide??d).running&&!d._waiting)"
+STILL="[...$SCENE._row._details,...$SCENE._card._details,$SCENE._roll,...($SCENE._live?._details??[])].every(d=>!(d._glide??d).running&&!d._waiting)"
 watch(){ js "globalThis.MOVED=0;GLib.timeout_add(0,8,()=>{const s=$SCENE;if(s?._roll&&s._card&&!($STILL))MOVED++;return true});1"; }
 # our code has not complained in the session's log
-quiet(){ if grep -E "\[lokscrn\]|already (been )?disposed|lokscrn@10sinan.*(change|digits|row|card|scene|parts)\.js" "$W/shell.log" >/dev/null; then echo "NOT OK - errors in the log, see $W/shell.log"; else echo "ok - no errors in the log"; fi; }
+quiet(){ if grep -E "\[lokscrn\]|already (been )?disposed|lokscrn@10sinan.*(change|digits|dots|row|card|scene|parts)\.js" "$W/shell.log" >/dev/null; then echo "NOT OK - errors in the log, see $W/shell.log"; else echo "ok - no errors in the log"; fi; }
 slowly(){ js "imports.gi.St.Settings.get().slow_down_factor=$1;1"; }      # everything takes this many times as long
+# live password (dots*.sh). FIELD_ is GNOME's entry, LIVE our part of the scene
+FIELD_='Main.screenShield._dialog._authPrompt._passwordEntry'
+LIVE="$SCENE._live"
+# every frame goes into S: the island, our dots and the check mark
+sample(){ js 'const {GLib}=imports.gi; globalThis.find=(a,n)=>a.name===n?a:a.get_children().reduce((r,c)=>r??find(c,n),null); globalThis.S=[];
+global.stage.connect("after-paint",()=>{const a=Main.screenShield.actor,p=find(a,"lokscrnIsland");if(!p)return;const d=find(a,"lokscrnDots"),f=find(a,"lokscrnFall"),c=find(a,"lokscrnCheck"),s='"$SCENE"';
+const prompt=Main.screenShield._dialog?._authPrompt,m=prompt?._message;let msg=null;if(m?.mapped&&m.text&&m.opacity){const e=m.get_transformed_extents();msg=[e.origin.x,e.origin.y,e.size.width,e.size.height]}
+S.push({t:GLib.get_monotonic_time()/1000,w:p.width,msg,
+up:d?d.get_children().filter(x=>x.translation_y<-3).length:0,moving:d?d.get_children().filter(x=>x.translation_y!==0).length:0,
+fall:f?f.get_children().filter(x=>x.opacity>20).map(x=>[x.x,x.y,x.width]):[],
+check:c?.visible&&c.scale_x>0.85?c.opacity:0,inner:c?.visible&&s?Math.max(s._row.actor.opacity*s._row.actor.get_children().some(x=>x.visible),s._dot.opacity):0})});1'; }
+# the dots are where GNOME draws its own, and only inside the field
+PLACED='(()=>{const l='"$LIVE"',t=l._text,n=t.get_buffer().get_length(),a=(t.position_to_coords(n)[1]-t.position_to_coords(0)[1])/n,x0=t.position_to_coords(0)[1];return l._dots.size>0&&[...l._dots].every(([i,d])=>Math.abs(d.x+d.width/2-x0-(i+.5)*a)<1.5&&d.x+d.width/2>=0&&d.x+d.width/2<=t.width)})()'
+# ours "what" true|false: do our dots stand in for GNOME's (which are see-through then)?
+ours(){ if [ "$2" = true ]; then expect_js "$1" "$FIELD_.has_style_class_name('lokscrn-live')&&$FIELD_.get_theme_node().get_foreground_color().alpha===0&&$LIVE._dots.size>0";
+    else expect_js "$1" "!$FIELD_.has_style_class_name('lokscrn-live')&&$FIELD_.get_theme_node().get_foreground_color().alpha===255"; fi; }
+key(){ js "press(imports.gi.Clutter.KEY_$1);1"; sleep "${2:-.4}"; }
+paste(){ js "$FIELD_.clutter_text.insert_text('$1'.repeat($2),-1);1"; sleep "${3:-.6}"; }

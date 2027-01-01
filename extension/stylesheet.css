@@ -19,3 +19,9 @@
 .unlock-dialog .lokscrn-prompt .login-dialog-message { min-height: 0; padding-top: 8px; }
 .unlock-dialog .lokscrn-prompt .caps-lock-warning-label { padding: 8px 0 0 0; }
 .lokscrn-nothing { height: 0; font-size: 0; }
+
+/* live password: our dots in the place of GNOME's, which stay where they are but see-through */
+.unlock-dialog .lokscrn-prompt .login-dialog-prompt-entry.lokscrn-live { color: transparent; caret-color: #fafafb; selected-color: transparent; }
+.unlock-dialog .lokscrn-prompt .login-dialog-prompt-entry.lokscrn-live StIcon { color: #fafafb; }
+.lokscrn-live-dot { border-radius: 99px; background-color: #fafafb; }
+.lokscrn-live-check { color: #6ee09a; }

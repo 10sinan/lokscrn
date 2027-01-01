@@ -69,6 +69,12 @@ msgstr "Pil"
 msgid "When the charger is plugged in or out, and when the battery is low"
 msgstr "Şarj kablosu takılınca, çıkarılınca ve pil azalınca"
 
+msgid "Live password"
+msgstr "Canlı şifre"
+
+msgid "The dots drop in, fall when the password is wrong and become a check mark when it is right"
+msgstr "Noktalar düşerek gelir, şifre yanlışsa dökülür, doğruysa onay işaretine dönüşür"
+
 msgid "Match Damla"
 msgstr "Damla'ya uy"
 

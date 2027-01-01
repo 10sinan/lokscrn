@@ -39,6 +39,8 @@ export default class LokscrnPreferences extends ExtensionPreferences {
         page.add(look);
         look.add(this._slider(settings, 'blur-strength', _('Blur strength'), 50, 100));
         look.add(this._slider(settings, 'animation-speed', _('Animation speed (%)'), 50, 200));
+        look.add(this._switch(settings, 'live-password', _('Live password'),
+            _('The dots drop in, fall when the password is wrong and become a check mark when it is right')));
         look.add(this._switch(settings, 'follow-damla', _('Match Damla'),
             _('Use the colours and the language of the Damla extension, if it is on')));
     }

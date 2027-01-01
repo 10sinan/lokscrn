@@ -124,3 +124,48 @@ test('rolling: the old one leaves upwards, the new one comes from below and ends
         assert.ok(f.out.opacity + f.in.opacity <= 1.2, `too much of both at ${p}`);
     }
 });
+test('password dot: drops from above with a small bounce and ends in place', () => {
+    assert.deepEqual(M.dropFrame(0), {y: -1, opacity: 0});
+    assert.deepEqual(M.dropFrame(1), {y: 0, opacity: 1});
+    const ys = Array.from({length: 101}, (_, i) => M.dropFrame(i / 100).y);
+    assert.ok(Math.max(...ys) > 0.05 && Math.max(...ys) < 0.3, `bounce ${Math.max(...ys)}`);
+});
+test('wrong password: a dot is beside the island by the time it is as low as the message', () => {
+    for (const path of [{dx: 60, fall: 130, hop: 10}, {dx: -320, fall: 220, hop: 30}]) {
+        const margin = 8, gap = 16;     // it ends this far beyond the edge; the message starts this far below
+        for (let i = 0; i <= 200; i++) {
+            const f = M.scatterFrame(i / 200, path);
+            if (f.y > gap && f.opacity > 0)
+                assert.ok(Math.abs(f.x) >= Math.abs(path.dx) - margin, `${i / 200}: ${f.x} ${f.y}`);
+        }
+    }
+});
+test('wrong password: a dot starts in place, hops, falls and is gone at the end', () => {
+    const path = {dx: 100, fall: 150, hop: 20};
+    assert.deepEqual(M.scatterFrame(0, path), {x: 0, y: 0, opacity: 1});
+    assert.ok(M.scatterFrame(0.15, path).y < 0);
+    assert.deepEqual(M.scatterFrame(1, path), {x: 100, y: 150, opacity: 0});
+});
+test('right password: the dots run together before the check mark is there', () => {
+    assert.deepEqual(M.checkFrame(0), {gather: 0, dots: 1, check: 0, scale: 0.4});
+    assert.deepEqual(M.checkFrame(1), {gather: 1, dots: 0, check: 1, scale: 1});
+    assert.ok(M.checkFrame(0.35).gather > 0.6);
+    assert.equal(M.checkFrame(0.6).check, 1);
+});
+test('right password: the check mark stays well into unlocking', () => {
+    // how long it is clearly there after the unlock animation has begun
+    let seen = 0;
+    while (M.checkLeft(M.unlockFrame(seen / M.UNLOCK_MS).reveal) > 0.9)
+        seen += 10;
+    assert.ok(seen >= 300, `${seen} ms`);
+    assert.equal(M.checkLeft(M.unlockFrame(0.75).reveal), 0);
+    for (let left = 0; left <= 1; left += 0.01)     // the island's content never shows through it
+        assert.ok(!M.checkLeft(left) || !M.afterCheck(left), `${left}`);
+    assert.equal(M.afterCheck(0), 1);
+});
+test('password dots: only those inside the field are drawn', () => {
+    assert.deepEqual(M.visibleDots(2, 13, 5, 243), [0, 5]);
+    const [first, end] = M.visibleDots(-554, 13, 61, 243);
+    assert.ok(first > 0 && end === 61 && end - first <= 19, `${first} ${end}`);
+    assert.deepEqual(M.visibleDots(2, 13, 500, 243), [0, 19]);
+});
