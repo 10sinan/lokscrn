@@ -1,3 +1,4 @@
+# News while the screen is locked: a pulse and a rolling number
 R="$SCENE._row"; mouse; js 'news("Mail");1'; calm; slowly 5; awake
 js "globalThis.W0=$SCENE._pill.width;globalThis.PULSES=0;globalThis.L=0;globalThis.AP=global.stage.connect('after-paint',()=>{const p=$SCENE?._row?.pulse??0;if(p>0&&!L)PULSES++;L=p>0});1"
 js 'news("Mail");1'; sleep .5; shot news-early; js "globalThis.P=$R.pulse;globalThis.O=$R._countChange._old;1"; js 'news("Mail");1'; sleep 2.2
