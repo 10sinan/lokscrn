@@ -116,6 +116,29 @@ export function splitTime(text) {
     return m ? [m[1], m[2] === '∶' ? ':' : m[2], m[3]] : [plain, '', ''];
 }
 
+/**
+ * Which digits are new, as {from, to}; null: none. It always reaches one of the ends, so that what
+ * stays is one piece. With another number of digits everything is new.
+ */
+export function changedDigits(before, after) {
+    if (before === after)
+        return null;
+    const a = [...before], b = [...after];
+    if (a.length !== b.length)
+        return {from: 0, to: Math.max(a.length, b.length)};
+    const from = b.findIndex((digit, i) => digit !== a[i]);
+    return {from, to: from ? b.length : b.findLastIndex((digit, i) => digit !== a[i]) + 1};
+}
+
+/** One thing takes the place of another: `y` is 0 in place, -1 gone upwards, 1 still to come from below. */
+export function rollFrame(p) {
+    const move = easeInOut(p);
+    return {
+        out: {y: move ? -move : 0, opacity: 1 - clamp(p * 1.5)},
+        in: {y: 1 - move, opacity: clamp(p * 1.5 - 0.5)},
+    };
+}
+
 /** "%A, %-d %B" -> "%-d %B" */
 export function withoutWeekday(format) {
     return format.replace('%A', '').replace(/^[\s,،、]+|[\s,،、]+$/g, '');

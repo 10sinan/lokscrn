@@ -48,3 +48,13 @@ CARD="$SCENE._card"
 card(){ echo "($CARD.progress===$1&&$CARD.actor.visible===($1===1))"; }      # card 1: open, card 0: closed
 set_lokscrn(){ gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/lokscrn@10sinan.github.io/schemas" set org.gnome.shell.extensions.lokscrn "$@"; sleep .2; }
 calm(){ lock "${1:-2}"; keys '~' .8; }     # locked, with the password field closed again
+# the clock shows what we say: tick 9:59. Put it back with real_time before the scene goes away
+fake_time(){ js "const s=$SCENE;globalThis.WALL=s._wall;s._wall={clock:'$1',disconnect(){},run_dispose(){}};s._updateTime();s._render();globalThis.tick=t=>{s._wall.clock=t;s._updateTime(s._mayMove);s._render()};1"; }
+real_time(){ js "if($SCENE)$SCENE._wall=WALL;1"; }
+awake(){ js "MS.notify_absolute_motion(GLib.get_monotonic_time(),300+Math.random()*50,700);1"; sleep .4; }      # needs mouse; in the dark nothing moves
+# small changes: STILL is true while none of them moves; watch counts how often one did, in MOVED (needs mouse)
+STILL="[...$SCENE._row._details,...$SCENE._card._details,$SCENE._roll].every(d=>!(d._glide??d).running&&!d._waiting)"
+watch(){ js "globalThis.MOVED=0;GLib.timeout_add(0,8,()=>{const s=$SCENE;if(s?._roll&&s._card&&!($STILL))MOVED++;return true});1"; }
+# our code has not complained in the session's log
+quiet(){ if grep -E "\[lokscrn\]|already (been )?disposed|lokscrn@10sinan.*(change|digits|row|card|scene|parts)\.js" "$W/shell.log" >/dev/null; then echo "NOT OK - errors in the log, see $W/shell.log"; else echo "ok - no errors in the log"; fi; }
+slowly(){ js "imports.gi.St.Settings.get().slow_down_factor=$1;1"; }      # everything takes this many times as long

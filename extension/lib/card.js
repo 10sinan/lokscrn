@@ -1,27 +1,31 @@
 // The music card: what the island opens into while the pointer is on it and a song is shown.
-// It has a timeline of its own: the scene's must run to its end undisturbed, since GNOME waits for it.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+import {Cover, IconChange, TextChange} from './change.js';
 import {fade, progress} from './content.js';
-import {easeInOut, mix} from './motion.js';
-import {coverIcon, islandIcon, mediaButton, playIcon} from './parts.js';
-import {RoundedEffect} from './rounded.js';
+import {easeInOut, easeOut, mix} from './motion.js';
+import {Glide, islandIcon, mediaButton, playIcon} from './parts.js';
 
-const OPEN_MS = 280;
+const OPEN_MS = 280, SEEK_MS = 320;
 const ASK_MS = 1000;        // how often a playing song is asked how far it is
 const BETWEEN_MS = 800;     // some players stop for a moment on the way to the next song
+const SEEK_PX = 3;          // the line glides if it has further to go than this
 
 // in 28ths of the island's height
 const WIDTH = 320, HEIGHT = 124, PAD = 14, COVER = 48, TIME = 48;
 const LINE = {y: 78, height: 3}, BUTTONS = {y: 90, width: 38, height: 26, step: 46};
 
 export class MusicCard {
-    /** `room` is the widest it may be, in pixels. */
-    constructor({u, scale, room, accent, onFrame}) {
+    /**
+     * `room` is the widest it may be, in pixels; `host` an actor that is on screen all the time.
+     * `mayMove` says whether small changes may be animated now.
+     */
+    constructor({host, u, scale, room, speed, accent, mayMove, onFrame}) {
         this._u = u;
+        this._mayMove = mayMove;
         this._onFrame = onFrame;
         this._room = room;
         this.size = {width: 0, height: Math.round(HEIGHT * u)};
@@ -30,6 +34,7 @@ export class MusicCard {
         this._music = this._position = null;
 
         this.actor = new Clutter.Actor({name: 'lokscrnCard', reactive: true, visible: false});
+        this._opening = new Glide(host, speed);
         // a click that misses a button must not open the password field
         this.actor.add_action(new Clutter.ClickGesture());
 
@@ -39,6 +44,10 @@ export class MusicCard {
         this._artists = this._label('lokscrn-card-small');
         this._elapsed = this._label('lokscrn-card-small lokscrn-card-time');
         this._total = this._label('lokscrn-card-small lokscrn-card-time');
+        this._titleChange = new TextChange(this._title, {host, speed});
+        this._artistsChange = new TextChange(this._artists, {host, speed});
+        this._seeking = new Glide(host, speed);
+        this._filled = null;        // how long the line is, in pixels; null: not shown
         this._line = new St.Widget({style_class: 'lokscrn-line'});
         this._fill = new St.Widget({style_class: 'lokscrn-line-fill'});
         if (accent)
@@ -58,11 +67,11 @@ export class MusicCard {
         };
         this._previous = button('lokscrnPrevious', 'media-skip-backward-symbolic', () => this._music?.previous());
         this._toggle = button('lokscrnToggle', playIcon(true), () => this._music?.toggle());
+        this._toggleChange = new IconChange(this._toggle.child, {host, speed});
         this._next = button('lokscrnNext', 'media-skip-forward-symbolic', () => this._music?.next());
 
-        this._cover = islandIcon({u, scale, size: COVER, fallback: 'audio-x-generic-symbolic'});
-        this._cover.add_effect(new RoundedEffect(this._cover.width));
-        this.actor.add_child(this._cover);
+        this._cover = new Cover({host, u, scale, size: COVER, speed});
+        this.actor.add_child(this._cover.actor);
         this._resize(0);
     }
 
@@ -105,12 +114,12 @@ export class MusicCard {
         this._betweenId = this._cancel(this._betweenId);
         if (music.track !== this._music?.track)
             this._position = null;
-        if (!this._music || music.cover !== this._music.cover)
-            this._cover.gicon = coverIcon(music.cover);
         this._music = music;
-        this._title.text = music.title;
-        this._artists.text = music.artists;
-        this._toggle.child.icon_name = playIcon(music.playing);
+        const move = this.progress > 0 && this._mayMove();
+        this._cover.set(music.cover, move);
+        this._titleChange.set(music.title, move);
+        this._artistsChange.set(music.artists, move);
+        this._toggleChange.set(playIcon(music.playing), move);
         for (const [button, on] of [[this._previous, music.canPrevious], [this._next, music.canNext]]) {
             button.reactive = on;
             button.opacity = on ? 255 : 90;
@@ -147,7 +156,7 @@ export class MusicCard {
 
     /** From now on only `progress` changes, set from outside: the screen is being unlocked. */
     freeze() {
-        this._stop();
+        this._opening.stop();
         this._betweenId = this._cancel(this._betweenId);
         this._askId = this._cancel(this._askId);
         this._wanted = false;
@@ -206,8 +215,11 @@ export class MusicCard {
         const at = progress(this._position, this._music.length), u = this._u;
         for (const actor of [this._line, this._fill, this._elapsed, this._total])
             actor.visible = !!at;
-        if (!at)
+        if (!at) {
+            this._seeking.stop();
+            this._filled = null;
             return;
+        }
         const {width} = this.size, height = Math.max(2, Math.round(LINE.height * u)), y = Math.round(LINE.y * u);
         this._elapsed.text = at.elapsed;
         this._total.text = at.total;
@@ -217,7 +229,19 @@ export class MusicCard {
         }
         const x = Math.round((PAD + TIME) * u), length = width - 2 * x;
         this._line.set({x, y, width: length, height});
-        this._fill.set({x, y, width: Math.round(length * at.share), height});
+        this._fill.set({x, y, height});
+        this._fillTo(length * at.share);
+    }
+
+    /** Every second it moves by less than a pixel; only when somebody seeks there is a way to go. */
+    _fillTo(to) {
+        const from = this._filled, far = Math.abs(to - (this._seeking.running ? this._fillEnd : from)) > SEEK_PX;
+        const fill = width => (this._fill.width = Math.round(this._filled = width));
+        this._fillEnd = to;
+        if (from !== null && far && this._mayMove())
+            this._seeking.run(SEEK_MS, p => fill(mix(from, this._fillEnd, easeOut(p))));
+        else if (!this._seeking.running)
+            fill(to);
     }
 
     /**
@@ -230,37 +254,20 @@ export class MusicCard {
         if (!this.actor.visible)
             return;
         this._texts.opacity = shown * fade(p);
-        this._cover.opacity = shown * (from ? 1 : fade(p));
-        const to = {x: PAD * u, y: PAD * u, side: this._cover.width};
+        const cover = this._cover.actor, to = {x: PAD * u, y: PAD * u, side: cover.width};
+        cover.opacity = shown * (from ? 1 : fade(p));
         const at = key => mix((from ?? to)[key], to[key], p);
         const scale = at('side') / to.side;
-        this._cover.set_scale(scale, scale);
-        this._cover.set_position(p < 1 ? at('x') : Math.round(to.x), p < 1 ? at('y') : Math.round(to.y));
+        cover.set_scale(scale, scale);
+        cover.set_position(p < 1 ? at('x') : Math.round(to.x), p < 1 ? at('y') : Math.round(to.y));
     }
 
     _glide(to) {
-        this._stop();
         const from = this.progress;
-        const step = p => {
-            this.progress = mix(from, to, p);
+        this._opening.run(from === to ? 0 : OPEN_MS, p => {
+            this.progress = mix(from, to, easeInOut(p));
             this._onFrame();
-        };
-        if (from === to || !St.Settings.get().enable_animations) {
-            step(1);
-            return;
-        }
-        this._timeline = new Clutter.Timeline({actor: this.actor.get_parent(), duration: OPEN_MS * St.Settings.get().slow_down_factor});
-        this._timeline.connect('new-frame', t => step(easeInOut(t.get_progress())));
-        this._timeline.connect('completed', () => {
-            this._stop();
-            step(1);
         });
-        this._timeline.start();
-    }
-
-    _stop() {
-        this._timeline?.stop();
-        this._timeline = null;
     }
 
     // ---- timers ----
@@ -278,8 +285,18 @@ export class MusicCard {
         return 0;
     }
 
+    get _details() {
+        return [this._titleChange, this._artistsChange, this._cover, this._toggleChange, this._seeking];
+    }
+
+    /** Small changes jump to their end. */
+    finish() {
+        this._details.forEach(change => change.finish());
+    }
+
     destroy() {
         this.freeze();
+        this._details.forEach(change => change.stop());
         this._onFrame = () => {};
     }
 }
