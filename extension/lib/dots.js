@@ -143,7 +143,8 @@ export class LiveDots {
         const t = this._text, n = this._length;
         const [, start] = t.position_to_coords(0), [, end] = t.position_to_coords(n);
         const advance = (end - start) / n;
-        if (!(advance > 0) || !(t.width > 0)) {     // not laid out: GNOME's dots will do
+        // Not laid out, or there is more than dots: an accent that waits for its letter. GNOME's will do.
+        if (!(advance > 0) || !(t.width > 0) || t.get_layout().get_character_count() !== n) {
             this._entry.remove_style_class_name(LIVE);
             this._removeDots();
             return;

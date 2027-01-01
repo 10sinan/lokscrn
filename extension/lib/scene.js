@@ -128,10 +128,10 @@ export class Scene {
     /** Keep the island as it is: once GNOME leaves the lock screen, it no longer hides what the user keeps off it. */
     freeze() {
         this._frozen = true;
+        this._glow?.stop();         // the picture stays as it is, in the middle of a change too
         this.settleDetails();
         this._waitCard(0);
         this._card?.freeze();
-        this._glow?.freeze();
         this._dropStatus();
     }
 

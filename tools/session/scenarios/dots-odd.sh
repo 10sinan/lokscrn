@@ -5,6 +5,8 @@ keys 'abc' .8; ours "(our dots)" true
 js 'imports.gi.Clutter.Settings.get_default().password_hint_time=600;1'; sleep .3; ours "a password hint: GNOME's dots" false
 js 'imports.gi.Clutter.Settings.get_default().password_hint_time=0;1'; sleep .3; ours "(and back)" true
 set_lokscrn live-password false; ours "turned off in the settings: at once" false; set_lokscrn live-password true; ours "on again" true
+js "$FIELD_.clutter_text.set_preedit_string('^',null,1);1"; sleep .3; ours "an accent waiting for its letter: GNOME's dots" false
+js "$FIELD_.clutter_text.set_preedit_string(null,null,0);1"; sleep .3; ours "and ours again" true
 js "imports.gi.St.Settings.get().inhibit_animations();S.length=0;1"; keys 'de' .5
 expect_js "without animations they are just there" "$LIVE._dots.size===5&&S.every(s=>!s.moving)"
 js 'S.length=0;1'; keys '^' .8; expect_js "and just go" "$LIVE._dots.size===0&&S.every(s=>!s.fall.length)"

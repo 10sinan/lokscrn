@@ -77,7 +77,7 @@ Press <kbd>Super</kbd>+<kbd>L</kbd>. The settings are in the Extensions app.
 
 - **Notifications** show as app icons and a number, never with their text. Apps that you keep off the lock screen in GNOME's settings do not show, and neither does their music.
 - **Hidden while locked:** the top bar, with its keyboard layout, accessibility and quick settings menus. Switching the layout with the keyboard still works.
-- **The live password** knows how many characters there are, never which ones, and shows no more than GNOME's own dots do. With *Live password* switched off you get those back.
+- **The live password** knows how many characters there are, never which ones. After a wrong one the dots can be seen for about half a second longer than GNOME's, while they fall. With *Live password* switched off you get GNOME's own.
 - **Behind the clock is your blurred desktop.** Text of normal size cannot be read, but the position and colours of windows can be made out.
 - **GNOME's own lock screen shows instead** if Lokscrn cannot draw its screen or the monitors change while locked, including its notifications if you allow them there. The session stays locked.
 - **If the computer goes to sleep within a second or two of unlocking,** the desktop may be visible for a moment on waking. The session is locked all the same.

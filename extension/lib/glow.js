@@ -137,7 +137,7 @@ export class Glow {
                 return;
             }
             this._clearBetween();
-            this._load(music?.cover || '');
+            this._load(music?.cover || '', !!music);
         });
     }
 
@@ -149,12 +149,13 @@ export class Glow {
 
     // ---- the colour of a cover ----
 
-    _load(url) {
+    /** `follows`: without one there is a song all the same, and some players send its cover a moment later. */
+    _load(url, follows = false) {
         if (url === this._url)
             return;
         this._url = url;
         this._dropProbe();
-        if (!url) {
+        if (!url && !follows) {
             this._want(null);
             return;
         }
@@ -162,6 +163,8 @@ export class Glow {
             this._lateId = 0;
             this._want(null);       // the probe stays: it may still come
         });
+        if (!url)
+            return;
         // St loads the cover without holding up the shell; it has to be on the stage for that, not to be seen
         const probe = this._probe = new St.Icon({gicon: coverIcon(url), icon_size: PROBE, opacity: 0});
         const look = () => this._try(() => {
@@ -305,13 +308,7 @@ export class Glow {
         });
     }
 
-    /** The picture stays as it is from now on. */
-    freeze() {
-        this.finish();
-        this.stop();
-    }
-
-    /** Let go of everything, without touching actors: they may be gone already. */
+    /** The picture stays as it is from now on. Touches no actors: they may be gone already. */
     stop() {
         this._off = true;
         this._glide.stop();
