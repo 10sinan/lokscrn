@@ -139,10 +139,12 @@ export class IslandRow {
         widths.date = this._dateInIsland ? widths.date + DOT * u : 6 * u;
         // what is on its way out keeps its size
         for (const name of SLOTS) {
-            if (this._target[name] || !this._widths[name])
-                this._widths[name] = widths[name];
+            if (!this._target[name] && this._widths[name])
+                continue;
+            this._widths[name] = widths[name];
+            if (name === 'music')
+                this._songRoom = widths.music;
         }
-        this._songRoom = this._widths.music;
     }
 
     _glide(now) {

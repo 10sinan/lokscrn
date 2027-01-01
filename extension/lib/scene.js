@@ -105,7 +105,7 @@ export class Scene {
     /** Small changes move only on a screen that rests and that somebody may be looking at. */
     get _mayMove() {
         const shield = Main.screenShield;
-        return this._state.clock === 1 && !this._timeline && !this._frozen &&
+        return St.Settings.get().enable_animations && this._state.clock === 1 && !this._timeline && !this._frozen &&
             !shield._shortLightbox.visible && !shield._longLightbox.visible;
     }
 

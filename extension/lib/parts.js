@@ -55,7 +55,10 @@ export class Glide {
         this._step = step;
         step(0);
         this._timeline = new Clutter.Timeline({actor: this._actor, duration: ms / this._speed * slow});
-        this._timeline.connect('new-frame', t => step(t.get_progress()));
+        this._timeline.connect('new-frame', t => {
+            if (t.get_progress() < 1)       // the end comes once, from finish()
+                step(t.get_progress());
+        });
         this._timeline.connect('completed', () => this.finish());
         this._timeline.start();
     }

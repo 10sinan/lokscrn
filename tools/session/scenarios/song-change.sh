@@ -9,5 +9,5 @@ media song PlayPause; slowly 1; sleep .5; point $(where "$R._song"); expect_js "
 js "globalThis.B=$CARD._next.x+' '+$CARD._next.y;1"; media song Next; sleep .6; shot card-early
 expect_js "card: the same" "$CARD._titleChange._old!==null&&$CARD._cover._icons.length===2&&$CARD._next.x+' '+$CARD._next.y===B"
 sleep 1.6; js "globalThis.F0=$CARD._fill.width;1"; media song Quirk seek; sleep .4
-js "globalThis.F1=$CARD._fill.width;1"; sleep 1.9; expect_js "seeking: the line glides" "const f=$CARD._fill.width,l=$CARD._line.width;F1>F0&&F1<f&&Math.abs(f/l-192/225)<.03?true:[F0,F1,f,l].join()"
-media song Next; sleep .2; slowly 1; unlock; expect "unlocks in the middle of it" "open stock user"
+js "globalThis.F1=$CARD._fill.width;1"; sleep 1.9; expect_js "seeking: the line glides" "const f=$CARD._fill.width,l=$CARD._line.width;F1>F0&&F1<f-20&&Math.abs(f/l-192/225)<.03?true:[F0,F1,f,l].join()"
+media song Next; sleep .2; slowly 1; unlock; expect "unlocks in the middle of it" "open stock user"; quiet

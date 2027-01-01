@@ -7,4 +7,5 @@ js "took(()=>$CARD.open(0),()=>$CARD.progress);1"; sleep 1.2; js "globalThis.CAR
 js "$SCENE.closeCard();1"; sleep .9; js "took(()=>news('Mail'),()=>$SCENE._row._on.news);1"; sleep 1.2; js "globalThis.ROW_$s=MS_;noNews('Mail');1"; unlock 3.5; done
 expect_js "the card takes 140 ms at double speed, 560 at half" "const a=CARD_200,b=CARD_50;a>90&&a<220&&b>480&&b<680?true:a+' '+b"
 expect_js "the row 160 and 640" "const a=ROW_200,b=ROW_50;a>100&&a<240&&b>550&&b<760?true:a+' '+b"
+calm; expect_js "and so does everything else" "[...$SCENE._row._details,...$SCENE._card._details,$SCENE._roll].every(d=>(d._glide??d)._speed===.5)"; unlock 3.5
 expect "unlocks" "open stock user"

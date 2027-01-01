@@ -1,6 +1,7 @@
 // What changes in the island while the screen stays locked makes way for the new instead of jumping.
 // The new value is there at once; only a copy of the old one stays for a moment.
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {fade} from './content.js';
@@ -9,6 +10,7 @@ import {coverIcon, Glide, islandIcon} from './parts.js';
 import {RoundedEffect} from './rounded.js';
 
 const SONG_MS = 320, ICON_MS = 160;
+const LOAD_MS = 1500;       // a cover that takes longer to load than this is not waited for
 const MAX_COVERS = 4;       // on top of each other, when somebody skips one song after the other
 
 /** For a label whose parent leaves its children where they are. With `way` (px) the texts roll, else they fade. */
@@ -26,22 +28,27 @@ export class TextChange {
         const label = this._label;
         if (text === label.text)
             return;
-        const seen = label.opacity / 255;       // less than 1 if it was still on its way
+        // cut short: whichever of the two can be seen better is the one that leaves
+        const kept = animate && this._old && this._old.opacity > label.opacity ? this._old : null;
+        const seen = (kept ?? label).opacity / 255, from = kept?.translation_y ?? 0;
+        if (kept)
+            this._old = null;
         this.finish();
-        if (animate) {
+        if (kept) {
+            this._old = kept;
+        } else if (animate) {
             const old = this._old = new St.Label({
                 text: label.text, style_class: label.style_class, x: label.x, y: label.y, width: label.width,
             });
             old.clutter_text.ellipsize = label.clutter_text.ellipsize;
             label.get_parent().add_child(old);
-            label.text = text;
-            this._glide.run(this._ms, p => this._step(p, seen, up));
-        } else {
-            label.text = text;
         }
+        label.text = text;
+        if (animate)
+            this._glide.run(this._ms, p => this._step(p, seen, up, from));
     }
 
-    _step(p, seen, up) {
+    _step(p, seen, up, from) {
         const label = this._label, f = rollFrame(p), roll = this._way > 0;
         label.opacity = 255 * (roll ? f.in.opacity : fade(p));
         label.translation_y = up * this._way * f.in.y;
@@ -50,7 +57,7 @@ export class TextChange {
             this._old = null;
         } else {
             this._old.opacity = 255 * seen * (roll ? f.out.opacity : fade(1 - p));
-            this._old.translation_y = up * this._way * f.out.y;
+            this._old.translation_y = from + up * this._way * f.out.y;
         }
     }
 
@@ -87,18 +94,20 @@ export class Cover {
         if (url === this._url)
             return;
         this._url = url;
+        this._stopWaiting();
         if (!animate || this._icons.length >= MAX_COVERS)
             this.finish();
         if (!animate) {
             this._icons[0].gicon = coverIcon(url);
             return;
         }
-        // an icon of its own: a picture can take a while to load, until then the old one stays below
+        // an icon of its own, below which the old one stays until it is there
         const old = this._icons.map(icon => [icon, icon.opacity]), icon = this._make();
         icon.gicon = coverIcon(url);
         this._icons.push(icon);
+        icon.opacity = 0;
         this.actor.add_child(icon);
-        this._glide.run(SONG_MS, p => {
+        this._start = () => this._glide.run(SONG_MS, p => {
             icon.opacity = 255 * p;
             for (const [below, seen] of old)
                 below.opacity = seen * (url ? 1 : 1 - p);       // nothing may show through a mere symbol
@@ -107,13 +116,42 @@ export class Cover {
                 this._icons = [icon];
             }
         });
+        const picture = icon.get_first_child();
+        if (picture?.content) {     // it has none before it is loaded
+            this._go();
+            return;
+        }
+        this._waiting = {
+            picture, loaded: picture?.connect('notify::content', () => this._go()),
+            late: GLib.timeout_add(GLib.PRIORITY_DEFAULT, LOAD_MS, () => {
+                this._waiting.late = 0;
+                this._go();
+                return GLib.SOURCE_REMOVE;
+            }),
+        };
+    }
+
+    _go() {
+        const start = this._start;
+        this._stopWaiting();
+        start?.();
+    }
+
+    _stopWaiting() {
+        if (this._waiting?.late)
+            GLib.source_remove(this._waiting.late);
+        this._waiting?.picture?.disconnect(this._waiting.loaded);
+        this._waiting = this._start = null;
     }
 
     finish() {
+        if (this._waiting)
+            this._go();
         this._glide.finish();
     }
 
     stop() {
+        this._stopWaiting();
         this._glide.stop();
     }
 }

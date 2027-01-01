@@ -10,4 +10,4 @@ js "tick('10:01');1"; sleep .2; expect_js "the next minute cuts it short" "$ROLL
 awake; js "tick('9:59');1"; sleep 2.6; js "globalThis.X=$SCENE._parts[2].x;tick('10:00');1"; sleep .1
 expect_js "with one digit more the clock glides to its new place" "const x=$SCENE._parts[2].x;x-X<30?true:x+' '+X"; sleep 2.6; shot ten
 expect_js "and stands centred" "const p=$SCENE._parts,m=Main.layoutManager.primaryMonitor;Math.abs(p[0].x+(p[2].x+p[2].width)-2*m.x-m.width)<=2"
-awake; js "tick('10:01');1"; sleep .3; real_time; slowly 1; unlock; expect "unlocks in the middle of it" "open stock user"
+awake; js "tick('10:01');1"; sleep .3; real_time; slowly 1; unlock; expect "unlocks in the middle of it" "open stock user"; quiet
