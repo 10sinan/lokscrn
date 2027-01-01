@@ -7,9 +7,9 @@ keys '~' .7; expect_js "everything has arrived" "$(slot music)&&$SCENE._row._new
 at 700,800,900,1000,1200,1500 'news("Mail")'; (sleep .9; media song PlayPause; battery 1 50; sleep .3; media song Next) & unlock 3
 expect "events while unlocking" "open stock user"
 # the island lands exactly on Damla's
-js 'globalThis.LAST=0;globalThis.AP=global.stage.connect("after-paint",()=>{const w=wide();if(w>0)LAST=w});1'; media song PlayPause; lock
-js "globalThis.FROM=Math.round($SCENE._island.rect.width);1"; unlock 3
-expect_js "it shrinks back to where it came from" "Math.abs(LAST-FROM)<=2?true:LAST+' '+FROM"; js 'global.stage.disconnect(AP);1'
+js 'globalThis.LAST=globalThis.LIVE=0;const f=a=>a.has_style_class_name?.("di-island-center")?a:a.get_children().map(f).find(Boolean);
+globalThis.AP=global.stage.connect("after-paint",()=>{const w=wide();if(w>0){LAST=w;const d=Main.layoutManager.uiGroup.get_children().filter(a=>a.mapped&&a.has_style_class_name?.("di-hitbox-center")).map(f)[0];LIVE=d?.get_transformed_extents().size.width??0}});1'; media song PlayPause; lock
+unlock 3; expect_js "it shrinks to what Damla shows now" "LIVE>0&&Math.abs(LAST-LIVE)<=2?true:LAST+' '+LIVE"; js 'global.stage.disconnect(AP);1'
 # the player quits, the app takes its notifications back
 calm; expect_js "there again" "$(slot music)&&$(slot news)"; kill $PLAYERS; js 'noNews("Mail");1'; sleep .8
 expect_js "gone again" "$(slot date)&&!$(slot music)&&!$(slot news)&&$SCENE._dateLabel.opacity===0"
